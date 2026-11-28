@@ -74,7 +74,7 @@
             <p class="text-xs text-gray-500 mt-1">目前匯率：<span id="displayRate" class="font-semibold text-pink-600">0.215</span> ｜ 總運費：<span id="displayTotalShipping" class="font-semibold text-pink-600">0</span> 元（依訂購人數均分）</p>
           </div>
           <button onclick="copyShareLink()" class="bg-pink-50 text-pink-700 border border-pink-200 px-3.5 py-2 rounded-xl text-sm font-medium hover:bg-pink-100 transition">
-            📋 複製邀請連結
+            📋 複製點單連結
           </button>
         </div>
 
@@ -87,7 +87,7 @@
       </div>
 
       <!-- 分頁切換選單 -->
-      <div class="flex bg-white p-1 rounded-xl shadow-sm border border-pink-100">
+      <div id="groupTabBar" class="flex bg-white p-1 rounded-xl shadow-sm border border-pink-100">
         <button id="tabOrderBtn" onclick="switchTab('order')" class="flex-1 py-2 text-sm font-bold rounded-lg bg-pink-500 text-white transition">🛍️ 我要點單</button>
         <button id="tabSummaryBtn" onclick="switchTab('summary')" class="flex-1 py-2 text-sm font-bold rounded-lg text-gray-600 hover:bg-pink-50 transition">📊 統計與分帳</button>
         <button id="tabHostBtn" onclick="switchTab('host')" class="hidden flex-1 py-2 text-sm font-bold rounded-lg text-gray-600 hover:bg-pink-50 transition">⚙️ 團主管理</button>
@@ -104,7 +104,7 @@
           <div class="flex justify-between items-center">
             <div>
               <div class="text-xs text-gray-500">我的商品小計：<span id="myJpyTotal" class="font-bold text-gray-800">¥0</span> (約 NT$<span id="myTwdGoods">0</span>)</div>
-              <div class="text-sm font-bold text-pink-600 mt-0.5">含預估均分運費總計：NT$ <span id="myFinalTotal" class="text-xl">0</span></div>
+              <div id="shippingPreviewRow" class="text-sm font-bold text-pink-600 mt-0.5">含預估均分運費總計：NT$ <span id="myFinalTotal" class="text-xl">0</span></div>
             </div>
             <button onclick="submitMyOrder()" class="sakura-gradient text-white font-bold px-6 py-3 rounded-xl shadow hover:opacity-95 transition">
               儲存我的訂單
@@ -220,17 +220,15 @@
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // ⚠️ 請替換成你的 Firebase 專案設定
-  const firebaseConfig = {
-  apiKey: "AIzaSyCYtmGDXXizKWcKA2216gh5pwhu7NutWG8",
-  authDomain: "buyddies-edfdc.firebaseapp.com",
-  projectId: "buyddies-edfdc",
-  storageBucket: "buyddies-edfdc.firebasestorage.app",
-  messagingSenderId: "70784385226",
-  appId: "1:70784385226:web:162ece070476c125db3433",
-  measurementId: "G-WGDEZ5XKWP"
-  };
-
+    const firebaseConfig = {
+      apiKey: "AIzaSyCYtmGDXXizKWcKA2216gh5pwhu7NutWG8",
+      authDomain: "buyddies-edfdc.firebaseapp.com",
+      projectId: "buyddies-edfdc",
+      storageBucket: "buyddies-edfdc.firebasestorage.app",
+      messagingSenderId: "70784385226",
+      appId: "1:70784385226:web:162ece070476c125db3433",
+      measurementId: "G-WGDEZ5XKWP"
+    };
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -242,6 +240,11 @@
     let allOrders = [];
     let myDraftCart = {}; // { "itemId__option": qty }
     let selectedItemIds = new Set();
+
+    function isOrderOnlyMode() {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('mode') === 'order';
+    }
 
     // 匿名登入初始化
     signInAnonymously(auth).catch(err => console.error("Auth Error:", err));
@@ -347,6 +350,8 @@
 
     function renderGroupHeader() {
       const isHost = currentGroupData.hostUid === currentUser.uid;
+      const orderOnly = isOrderOnlyMode() && !isHost;
+
       document.getElementById('displayGroupTitle').textContent = currentGroupData.title;
       document.getElementById('displayRate').textContent = currentGroupData.exchangeRate;
 
@@ -354,15 +359,27 @@
       const totalShipTwd = jpShipTwd + (currentGroupData.intlShippingTwd || 0);
       document.getElementById('displayTotalShipping').textContent = totalShipTwd;
 
-      if (isHost) {
-        document.getElementById('roleTag').textContent = '👑 你是團主';
-        document.getElementById('tabHostBtn').classList.remove('hidden');
-        document.getElementById('editRate').value = currentGroupData.exchangeRate;
-        document.getElementById('editJpShipping').value = currentGroupData.jpShippingJpy || 0;
-        document.getElementById('editIntlShipping').value = currentGroupData.intlShippingTwd || 0;
+      const tabBar = document.getElementById('groupTabBar');
+      const shipPreviewRow = document.getElementById('shippingPreviewRow');
+
+      if (orderOnly) {
+        document.getElementById('roleTag').textContent = '🛍️ 點單專用連結';
+        if (tabBar) tabBar.classList.add('hidden');
+        if (shipPreviewRow) shipPreviewRow.classList.add('hidden');
+        switchTab('order');
       } else {
-        document.getElementById('roleTag').textContent = '🌸 團員';
-        document.getElementById('tabHostBtn').classList.add('hidden');
+        if (tabBar) tabBar.classList.remove('hidden');
+        if (shipPreviewRow) shipPreviewRow.classList.remove('hidden');
+        if (isHost) {
+          document.getElementById('roleTag').textContent = '👑 你是團主';
+          document.getElementById('tabHostBtn').classList.remove('hidden');
+          document.getElementById('editRate').value = currentGroupData.exchangeRate;
+          document.getElementById('editJpShipping').value = currentGroupData.jpShippingJpy || 0;
+          document.getElementById('editIntlShipping').value = currentGroupData.intlShippingTwd || 0;
+        } else {
+          document.getElementById('roleTag').textContent = '🌸 團員';
+          document.getElementById('tabHostBtn').classList.add('hidden');
+        }
       }
     }
 
@@ -371,6 +388,7 @@
       const container = document.getElementById('itemsContainer');
       const items = currentGroupData.items || [];
       const isHost = currentGroupData.hostUid === currentUser.uid;
+      const showHostActions = isHost && !isOrderOnlyMode();
 
       if (items.length === 0) {
         container.innerHTML = `<div class="col-span-full text-center py-10 text-gray-400 bg-white rounded-2xl border border-dashed border-gray-200">目前尚未上架商品，請團主至「⚙️ 團主管理」貼上網址抓取或新增商品！</div>`;
@@ -403,7 +421,7 @@
               <div class="p-4">
                 <div class="flex justify-between items-start gap-2">
                   <h4 class="font-bold text-gray-800 text-sm leading-snug">${item.name}</h4>
-                  ${isHost ? `
+                  ${showHostActions ? `
                     <div class="flex gap-2 shrink-0">
                       <button onclick="setItemSizes(${idx})" class="text-xs text-pink-600 hover:underline">改尺寸</button>
                       <button onclick="deleteItem(${idx})" class="text-xs text-red-400 hover:text-red-600">刪除</button>
@@ -515,7 +533,8 @@
 
       const currentText = (target.options || []).join(', ');
       const input = prompt(
-        `設定「${target.name}」的衣服尺寸或款式（以逗號分隔；留空則清除尺寸）：\n常用範例：S, M, L, XL, XXL`,
+        `設定「${target.name}」的衣服尺寸或款式（以逗號分隔；留空則清除尺寸）：
+常用範例：S, M, L, XL, XXL`,
         currentText || 'S, M, L, XL, XXL'
       );
       if (input === null) return;
@@ -781,9 +800,15 @@
       }
     };
 
+    // 複製團員點單專用連結（自動帶入 ?group=xxx&mode=order）
     window.copyShareLink = () => {
-      navigator.clipboard.writeText(window.location.href);
-      alert('📋 已複製專屬跟團連結，快貼給朋友吧！');
+      const urlObj = new URL(window.location.href);
+      if (currentGroupId) {
+        urlObj.searchParams.set('group', currentGroupId);
+      }
+      urlObj.searchParams.set('mode', 'order');
+      navigator.clipboard.writeText(urlObj.toString());
+      alert('📋 已複製團員點單連結，快貼給朋友吧！');
     };
 
     window.switchTab = (tab) => {
