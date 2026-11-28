@@ -131,13 +131,13 @@
         </div>
       </div>
 
-      <!-- 分頁 3：團主管理後台（自動抓網址 + 運費設定） -->
+      <!-- 分頁 3：團主管理後台（自動抓網址 + 商品清單管理 + 運費設定） -->
       <div id="tabHost" class="hidden space-y-5">
         
         <!-- 自動抓取官網商品 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
           <h3 class="font-bold text-pink-700">🌐 從櫻坂官網自動抓取商品</h3>
-          <p class="text-xs text-gray-500">貼上櫻坂46官方商店的商品頁面或周邊列表網址，系統會自動擷取名稱、日幣價格與圖片。</p>
+          <p class="text-xs text-gray-500">貼上櫻坂46官方商店的商品頁面或周邊列表網址，系統會自動擷取名稱、日幣價格、圖片與尺寸/款式。</p>
           <div class="flex gap-2">
             <input id="scrapeUrlInput" type="url" placeholder="https://store.plusmember.jp/sakurazaka46/..." class="flex-1 border border-gray-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-pink-400" />
             <button id="scrapeBtn" onclick="scrapeOfficialUrl()" class="bg-pink-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-pink-700 whitespace-nowrap">
@@ -149,16 +149,42 @@
 
         <!-- 手動新增 / 微調商品 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
-          <h3 class="font-bold text-gray-800">➕ 手動新增單項商品（或補充款式）</h3>
+          <h3 class="font-bold text-gray-800">➕ 手動新增單項商品（或補充款式/尺寸）</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input id="manualName" type="text" placeholder="商品名稱（例如：推巾）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
-            <input id="manualPrice" type="number" placeholder="日幣價格（例如：2500）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualName" type="text" placeholder="商品名稱（例如：巡演 T-shirt）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualPrice" type="number" placeholder="日幣價格（例如：3500）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
             <input id="manualImage" type="url" placeholder="圖片網址（選填）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
-            <input id="manualOptions" type="text" placeholder="款式/尺寸，用逗號分隔（選填，如：S, M, L）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualOptions" type="text" placeholder="尺寸/款式，用逗號分隔（例如：S, M, L, XL, XXL）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
           </div>
           <button onclick="addManualItem()" class="bg-gray-800 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-gray-700">
             加入商品清單
           </button>
+        </div>
+
+        <!-- 已上架商品管理（批次勾選刪除 / 設定衣服尺寸） -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h3 class="font-bold text-gray-800">🗂️ 已上架商品管理</h3>
+            <span class="text-xs text-gray-400">可勾選多項批次刪除或設定衣服尺寸</span>
+          </div>
+
+          <!-- 團主商品批次管理列 -->
+          <div id="hostBatchBar" class="hidden flex flex-wrap items-center justify-between gap-2 bg-pink-50 border border-pink-200 rounded-xl px-3 py-2 text-xs">
+            <label class="flex items-center gap-2 font-bold text-gray-700 cursor-pointer">
+              <input type="checkbox" id="selectAllItemsCheckbox" onchange="toggleSelectAllItems(this.checked)" class="w-4 h-4 accent-pink-600 rounded" />
+              <span>全選商品（已選 <span id="selectedItemCount">0</span> 項）</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <button onclick="batchSetClothingSizes()" class="bg-white border border-pink-300 text-pink-700 px-3 py-1.5 rounded-lg font-bold hover:bg-pink-100">
+                👕 批次設衣服尺寸
+              </button>
+              <button onclick="batchDeleteSelectedItems()" class="bg-red-600 text-white px-3 py-1.5 rounded-lg font-bold hover:bg-red-700">
+                🗑️ 刪除已勾選
+              </button>
+            </div>
+          </div>
+
+          <div id="hostItemList" class="space-y-2"></div>
         </div>
 
         <!-- 運費與匯率設定 -->
@@ -196,14 +222,13 @@
 
     // ⚠️ 請替換成你的 Firebase 專案設定
     const firebaseConfig = {
-  apiKey: "AIzaSyCYtmGDXXizKWcKA2216gh5pwhu7NutWG8",
-  authDomain: "buyddies-edfdc.firebaseapp.com",
-  projectId: "buyddies-edfdc",
-  storageBucket: "buyddies-edfdc.firebasestorage.app",
-  messagingSenderId: "70784385226",
-  appId: "1:70784385226:web:162ece070476c125db3433",
-  measurementId: "G-WGDEZ5XKWP"
-  };
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -214,6 +239,7 @@
     let currentGroupData = null;
     let allOrders = [];
     let myDraftCart = {}; // { "itemId__option": qty }
+    let selectedItemIds = new Set();
 
     // 匿名登入初始化
     signInAnonymously(auth).catch(err => console.error("Auth Error:", err));
@@ -280,6 +306,7 @@
     // 進入團購房間並即時監聽 Firebase
     function enterGroup(groupId) {
       currentGroupId = groupId;
+      selectedItemIds.clear();
       document.getElementById('homeView').classList.add('hidden');
       document.getElementById('groupView').classList.remove('hidden');
 
@@ -290,8 +317,12 @@
           return goHome();
         }
         currentGroupData = snap.data();
+        const validIds = new Set((currentGroupData.items || []).map(it => it.id));
+        selectedItemIds = new Set(Array.from(selectedItemIds).filter(id => validIds.has(id)));
+
         renderGroupHeader();
         renderItems();
+        renderHostItemList();
         recalculateAll();
       });
 
@@ -370,7 +401,12 @@
               <div class="p-4">
                 <div class="flex justify-between items-start gap-2">
                   <h4 class="font-bold text-gray-800 text-sm leading-snug">${item.name}</h4>
-                  ${isHost ? `<button onclick="deleteItem(${idx})" class="text-xs text-red-400 hover:text-red-600 shrink-0">刪除</button>` : ''}
+                  ${isHost ? `
+                    <div class="flex gap-2 shrink-0">
+                      <button onclick="setItemSizes(${idx})" class="text-xs text-pink-600 hover:underline">改尺寸</button>
+                      <button onclick="deleteItem(${idx})" class="text-xs text-red-400 hover:text-red-600">刪除</button>
+                    </div>
+                  ` : ''}
                 </div>
                 <div class="mt-1 text-pink-600 font-bold text-sm">¥${item.priceJpy.toLocaleString()} <span class="text-xs text-gray-400 font-normal">(約 NT$${twdPrice})</span></div>
               </div>
@@ -382,6 +418,139 @@
         `;
       }).join('');
     }
+
+    // 渲染團主管理下的商品清單（支援勾選批次刪除與設定衣服尺寸）
+    function renderHostItemList() {
+      const container = document.getElementById('hostItemList');
+      const batchBar = document.getElementById('hostBatchBar');
+      if (!container || !currentGroupData) return;
+
+      const items = currentGroupData.items || [];
+      if (items.length === 0) {
+        container.innerHTML = `<p class="text-sm text-gray-400 py-4 text-center">目前尚未新增任何商品</p>`;
+        if (batchBar) batchBar.classList.add('hidden');
+        return;
+      }
+
+      if (batchBar) batchBar.classList.remove('hidden');
+
+      container.innerHTML = items.map((item, idx) => {
+        const checked = selectedItemIds.has(item.id) ? 'checked' : '';
+        const sizeText = (item.options && item.options.length > 0)
+          ? `尺寸/款式：${item.options.join(' / ')}`
+          : '未設定尺寸/款式（單一規格）';
+
+        return `
+          <div class="flex items-center justify-between gap-3 border border-gray-100 rounded-xl p-3 hover:bg-pink-50/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <input type="checkbox" ${checked} onchange="toggleSelectItem('${item.id}', this.checked)" class="w-4 h-4 accent-pink-600 rounded shrink-0" />
+              ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.name}" class="w-12 h-12 object-cover rounded-lg border shrink-0" onerror="this.style.display='none'" />` : ''}
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-gray-800 truncate">${item.name}</div>
+                <div class="text-xs text-gray-500">¥${Number(item.priceJpy || 0).toLocaleString()}・<span class="text-pink-600">${sizeText}</span></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="setItemSizes(${idx})" class="text-xs bg-pink-50 text-pink-700 border border-pink-200 px-2.5 py-1 rounded-lg font-bold hover:bg-pink-100">
+                設尺寸
+              </button>
+              <button onclick="deleteItem(${idx})" class="text-xs text-red-500 hover:underline px-1.5 py-1">
+                刪除
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateSelectedCountUI();
+    }
+
+    window.toggleSelectItem = (itemId, isChecked) => {
+      if (isChecked) {
+        selectedItemIds.add(itemId);
+      } else {
+        selectedItemIds.delete(itemId);
+      }
+      updateSelectedCountUI();
+    };
+
+    window.toggleSelectAllItems = (isChecked) => {
+      const items = currentGroupData?.items || [];
+      selectedItemIds.clear();
+      if (isChecked) {
+        items.forEach(it => selectedItemIds.add(it.id));
+      }
+      renderHostItemList();
+    };
+
+    function updateSelectedCountUI() {
+      const countEl = document.getElementById('selectedItemCount');
+      const selectAllEl = document.getElementById('selectAllItemsCheckbox');
+      const items = currentGroupData?.items || [];
+      if (countEl) countEl.textContent = String(selectedItemIds.size);
+      if (selectAllEl) {
+        selectAllEl.checked = items.length > 0 && selectedItemIds.size === items.length;
+      }
+    }
+
+    window.batchDeleteSelectedItems = async () => {
+      if (selectedItemIds.size === 0) {
+        return alert('請先勾選至少一項要刪除的商品！');
+      }
+      if (!confirm(`確定要批次刪除已勾選的 ${selectedItemIds.size} 項商品嗎？`)) return;
+
+      const remainingItems = (currentGroupData?.items || []).filter(it => !selectedItemIds.has(it.id));
+      selectedItemIds.clear();
+      await updateDoc(doc(db, 'groups', currentGroupId), { items: remainingItems });
+      alert('✅ 已刪除勾選的商品！');
+    };
+
+    // 單一商品設定尺寸/款式（包含 XXL）
+    window.setItemSizes = async (idx) => {
+      const items = [...(currentGroupData?.items || [])];
+      const target = items[idx];
+      if (!target) return;
+
+      const currentText = (target.options || []).join(', ');
+      const input = prompt(
+        `設定「${target.name}」的衣服尺寸或款式（以逗號分隔；留空則清除尺寸）：\n常用範例：S, M, L, XL, XXL`,
+        currentText || 'S, M, L, XL, XXL'
+      );
+      if (input === null) return;
+
+      const parsedOptions = input
+        .split(/[,，、/]/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      items[idx] = { ...target, options: parsedOptions };
+      await updateDoc(doc(db, 'groups', currentGroupId), { items });
+    };
+
+    // 批次幫所有勾選的衣服設定相同尺寸（包含 XXL）
+    window.batchSetClothingSizes = async () => {
+      if (selectedItemIds.size === 0) {
+        return alert('請先勾選要設定尺寸的衣服商品！');
+      }
+      const input = prompt(
+        `為已勾選的 ${selectedItemIds.size} 項商品統一設定尺寸（以逗號分隔）：`,
+        'S, M, L, XL, XXL'
+      );
+      if (input === null) return;
+
+      const parsedOptions = input
+        .split(/[,，、/]/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const updatedItems = (currentGroupData?.items || []).map(it => {
+        if (!selectedItemIds.has(it.id)) return it;
+        return { ...it, options: parsedOptions };
+      });
+
+      await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
+      alert(`✅ 已更新 ${selectedItemIds.size} 項商品的尺寸選項！`);
+    };
 
     window.updateQty = (itemId, option, delta) => {
       const key = `${itemId}__${option}`;
@@ -508,7 +677,7 @@
         : '<div class="text-sm text-gray-400 py-2">尚無訂購統計</div>';
     }
 
-    // 呼叫 Vercel API 自動抓取官網網址
+    // 呼叫 Vercel API 自動抓取官網網址（整合後端回傳的 options 尺寸/款式）
     window.scrapeOfficialUrl = async () => {
       const url = document.getElementById('scrapeUrlInput').value.trim();
       if (!url) return alert('請輸入櫻坂官網商品網址！');
@@ -532,7 +701,7 @@
           name: it.name,
           priceJpy: it.priceJpy,
           imageUrl: it.imageUrl,
-          options: []
+          options: it.options || []
         }));
 
         const updatedItems = [...(currentGroupData.items || []), ...newItems];
@@ -557,7 +726,7 @@
 
       if (!name || !priceJpy) return alert('請至少填寫「商品名稱」與「日幣價格」！');
 
-      const options = optionsRaw ? optionsRaw.split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
+      const options = optionsRaw ? optionsRaw.split(/[,，、/]/).map(s => s.trim()).filter(Boolean) : [];
       const newItem = {
         id: 'item_' + Math.random().toString(36).substring(2, 8),
         name,
@@ -578,7 +747,9 @@
 
     window.deleteItem = async (idx) => {
       if (!confirm('確定要刪除這項商品嗎？')) return;
-      const updatedItems = [...currentGroupData.items];
+      const updatedItems = [...(currentGroupData.items || [])];
+      const removed = updatedItems[idx];
+      if (removed) selectedItemIds.delete(removed.id);
       updatedItems.splice(idx, 1);
       await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
     };
