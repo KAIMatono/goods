@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>櫻坂46 周邊揪團系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #fdf8fa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .sakura-gradient { background: linear-gradient(135deg, #f3a6c0 0%, #d87a9e 100%); }
+  </style>
+</head>
+<body class="text-gray-800 pb-20">
+
+  <!-- 頂部導覽列 -->
+  <header class="sakura-gradient text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="goHome()">
+        <span class="text-xl font-bold tracking-wide">🌸 櫻坂周邊揪團</span>
+      </div>
+      <div id="userBadge" class="text-xs bg-white/20 px-3 py-1.5 rounded-full backdrop-blur-sm">
+        連線中...
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 mt-6">
+
+    <!-- 畫面 A：首頁（開新團 或 輸入代碼加入） -->
+    <section id="homeView" class="space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-6">
+        <h2 class="text-lg font-bold text-pink-700 mb-4">✨ 開設新團購</h2>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium text-gray-600 mb-1">團購名稱</label>
+            <input id="newGroupTitle" type="text" placeholder="例如：2026 櫻坂46 巡演周邊團" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-1">你的暱稱（團主）</label>
+              <input id="hostNickname" type="text" placeholder="輸入顯示名稱" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-1">預設日幣匯率</label>
+              <input id="newExchangeRate" type="number" step="0.001" value="0.215" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
+            </div>
+          </div>
+          <button onclick="createGroup()" class="w-full sakura-gradient text-white font-bold py-3 rounded-xl shadow hover:opacity-95 transition mt-2">
+            建立團購並取得分享連結
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-6">
+        <h2 class="text-lg font-bold text-gray-700 mb-3">🔗 加入現有團購</h2>
+        <div class="flex gap-2">
+          <input id="joinGroupIdInput" type="text" placeholder="貼上團購 ID 或完整網址" class="flex-1 border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
+          <button onclick="joinGroupFromInput()" class="bg-gray-800 text-white px-5 py-2.5 rounded-xl font-medium hover:bg-gray-700">
+            進入
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 畫面 B：團購主畫面 -->
+    <section id="groupView" class="hidden space-y-5">
+      
+      <!-- 團購資訊卡片 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
+        <div class="flex flex-wrap justify-between items-start gap-3">
+          <div>
+            <span id="roleTag" class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 mb-1">團員</span>
+            <h1 id="displayGroupTitle" class="text-xl font-bold text-gray-900">載入中...</h1>
+            <p class="text-xs text-gray-500 mt-1">目前匯率：<span id="displayRate" class="font-semibold text-pink-600">0.215</span> ｜ 總運費：<span id="displayTotalShipping" class="font-semibold text-pink-600">0</span> 元（依訂購人數均分）</p>
+          </div>
+          <button onclick="copyShareLink()" class="bg-pink-50 text-pink-700 border border-pink-200 px-3.5 py-2 rounded-xl text-sm font-medium hover:bg-pink-100 transition">
+            📋 複製邀請連結
+          </button>
+        </div>
+
+        <!-- 暱稱設定列 -->
+        <div class="mt-4 pt-3 border-t border-gray-100 flex items-center gap-2">
+          <span class="text-sm text-gray-600">你的跟團暱稱：</span>
+          <input id="memberNickname" type="text" placeholder="請輸入你的名字" class="border border-gray-300 rounded-lg px-3 py-1 text-sm w-40 focus:outline-none focus:border-pink-400" />
+          <button onclick="saveNickname()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg">儲存暱稱</button>
+        </div>
+      </div>
+
+      <!-- 分頁切換選單 -->
+      <div class="flex bg-white p-1 rounded-xl shadow-sm border border-pink-100">
+        <button id="tabOrderBtn" onclick="switchTab('order')" class="flex-1 py-2 text-sm font-bold rounded-lg bg-pink-500 text-white transition">🛍️ 我要點單</button>
+        <button id="tabSummaryBtn" onclick="switchTab('summary')" class="flex-1 py-2 text-sm font-bold rounded-lg text-gray-600 hover:bg-pink-50 transition">📊 統計與分帳</button>
+        <button id="tabHostBtn" onclick="switchTab('host')" class="hidden flex-1 py-2 text-sm font-bold rounded-lg text-gray-600 hover:bg-pink-50 transition">⚙️ 團主管理</button>
+      </div>
+
+      <!-- 分頁 1：團員點單區 -->
+      <div id="tabOrder" class="space-y-4">
+        <div id="itemsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 商品卡片動態產生 -->
+        </div>
+
+        <!-- 個人即時結算條 -->
+        <div class="bg-white rounded-2xl shadow-md border border-pink-200 p-5 sticky bottom-4 z-20">
+          <div class="flex justify-between items-center">
+            <div>
+              <div class="text-xs text-gray-500">我的商品小計：<span id="myJpyTotal" class="font-bold text-gray-800">¥0</span> (約 NT$<span id="myTwdGoods">0</span>)</div>
+              <div class="text-sm font-bold text-pink-600 mt-0.5">含預估均分運費總計：NT$ <span id="myFinalTotal" class="text-xl">0</span></div>
+            </div>
+            <button onclick="submitMyOrder()" class="sakura-gradient text-white font-bold px-6 py-3 rounded-xl shadow hover:opacity-95 transition">
+              儲存我的訂單
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 2：統計與分帳看板（所有人可見透明對帳） -->
+      <div id="tabSummary" class="hidden space-y-5">
+        <!-- 下單彙總表（給團主買貨用） -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
+          <h3 class="font-bold text-gray-800 mb-3">📦 官網下單彙總表（全部品項加總）</h3>
+          <div id="aggregateList" class="divide-y divide-gray-100 text-sm"></div>
+        </div>
+
+        <!-- 個人分帳明細表 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-gray-800">💰 團員應付金額與運費分攤</h3>
+            <span id="participantCountBadge" class="text-xs bg-pink-100 text-pink-700 px-2.5 py-1 rounded-full font-medium">共 0 人分攤運費</span>
+          </div>
+          <div id="memberBillsList" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- 分頁 3：團主管理後台（自動抓網址 + 運費設定） -->
+      <div id="tabHost" class="hidden space-y-5">
+        
+        <!-- 自動抓取官網商品 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <h3 class="font-bold text-pink-700">🌐 從櫻坂官網自動抓取商品</h3>
+          <p class="text-xs text-gray-500">貼上櫻坂46官方商店的商品頁面或周邊列表網址，系統會自動擷取名稱、日幣價格與圖片。</p>
+          <div class="flex gap-2">
+            <input id="scrapeUrlInput" type="url" placeholder="https://store.plusmember.jp/sakurazaka46/..." class="flex-1 border border-gray-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-pink-400" />
+            <button id="scrapeBtn" onclick="scrapeOfficialUrl()" class="bg-pink-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-pink-700 whitespace-nowrap">
+              自動抓取
+            </button>
+          </div>
+          <div id="scrapeStatus" class="text-xs text-gray-500"></div>
+        </div>
+
+        <!-- 手動新增 / 微調商品 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <h3 class="font-bold text-gray-800">➕ 手動新增單項商品（或補充款式）</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="manualName" type="text" placeholder="商品名稱（例如：推巾）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualPrice" type="number" placeholder="日幣價格（例如：2500）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualImage" type="url" placeholder="圖片網址（選填）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualOptions" type="text" placeholder="款式/尺寸，用逗號分隔（選填，如：S, M, L）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+          </div>
+          <button onclick="addManualItem()" class="bg-gray-800 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-gray-700">
+            加入商品清單
+          </button>
+        </div>
+
+        <!-- 運費與匯率設定 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <h3 class="font-bold text-gray-800">🚚 匯率與運費分攤設定</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">日幣匯率</label>
+              <input id="editRate" type="number" step="0.001" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">日本境內運費（日幣）</label>
+              <input id="editJpShipping" type="number" placeholder="例如：880" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">國際運費/集運（台幣）</label>
+              <input id="editIntlShipping" type="number" placeholder="到貨後填入台幣金額" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <button onclick="saveGroupSettings()" class="sakura-gradient text-white px-5 py-2 rounded-xl text-sm font-bold shadow">
+            更新運費與匯率（即時重新計算分攤）
+          </button>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ⚠️ 請替換成你的 Firebase 專案設定
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let currentGroupId = null;
+    let currentGroupData = null;
+    let allOrders = [];
+    let myDraftCart = {}; // { "itemId__option": qty }
+
+    // 匿名登入初始化
+    signInAnonymously(auth).catch(err => console.error("Auth Error:", err));
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        currentUser = user;
+        document.getElementById('userBadge').textContent = `已連線 (${user.uid.slice(0, 5)})`;
+        const savedNick = localStorage.getItem('sakura_nick') || '';
+        document.getElementById('hostNickname').value = savedNick;
+        document.getElementById('memberNickname').value = savedNick;
+
+        // 檢查網址是否帶有 ?group=xxx
+        const params = new URLSearchParams(window.location.search);
+        const groupId = params.get('group');
+        if (groupId) {
+          enterGroup(groupId);
+        }
+      }
+    });
+
+    // 建立新團購
+    window.createGroup = async () => {
+      const title = document.getElementById('newGroupTitle').value.trim();
+      const nick = document.getElementById('hostNickname').value.trim() || '團主';
+      const rate = parseFloat(document.getElementById('newExchangeRate').value) || 0.215;
+
+      if (!title) return alert('請輸入團購名稱！');
+      localStorage.setItem('sakura_nick', nick);
+
+      const groupId = 'grp_' + Math.random().toString(36).substring(2, 9);
+      await setDoc(doc(db, 'groups', groupId), {
+        title,
+        hostUid: currentUser.uid,
+        exchangeRate: rate,
+        jpShippingJpy: 0,
+        intlShippingTwd: 0,
+        items: [],
+        createdAt: Date.now()
+      });
+
+      const newUrl = `${window.location.origin}${window.location.pathname}?group=${groupId}`;
+      window.history.pushState({}, '', newUrl);
+      enterGroup(groupId);
+    };
+
+    window.joinGroupFromInput = () => {
+      let val = document.getElementById('joinGroupIdInput').value.trim();
+      if (!val) return;
+      if (val.includes('group=')) {
+        val = new URL(val).searchParams.get('group');
+      }
+      const newUrl = `${window.location.origin}${window.location.pathname}?group=${val}`;
+      window.history.pushState({}, '', newUrl);
+      enterGroup(val);
+    };
+
+    window.goHome = () => {
+      window.history.pushState({}, '', window.location.pathname);
+      document.getElementById('groupView').classList.add('hidden');
+      document.getElementById('homeView').classList.remove('hidden');
+    };
+
+    // 進入團購房間並即時監聽 Firebase
+    function enterGroup(groupId) {
+      currentGroupId = groupId;
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('groupView').classList.remove('hidden');
+
+      // 監聽團購資訊與商品列表
+      onSnapshot(doc(db, 'groups', groupId), (snap) => {
+        if (!snap.exists()) {
+          alert('找不到此團購專案，請確認連結是否正確！');
+          return goHome();
+        }
+        currentGroupData = snap.data();
+        renderGroupHeader();
+        renderItems();
+        recalculateAll();
+      });
+
+      // 監聽該團所有人的訂單
+      const q = query(collection(db, 'orders'), where('groupId', '==', groupId));
+      onSnapshot(q, (snapshot) => {
+        allOrders = [];
+        snapshot.forEach(d => {
+          const data = d.data();
+          allOrders.push({ id: d.id, ...data });
+          // 同步載入自己已儲存的訂單
+          if (data.userUid === currentUser.uid && Object.keys(myDraftCart).length === 0) {
+            myDraftCart = { ...(data.cart || {}) };
+            renderItems();
+          }
+        });
+        recalculateAll();
+      });
+    }
+
+    function renderGroupHeader() {
+      const isHost = currentGroupData.hostUid === currentUser.uid;
+      document.getElementById('displayGroupTitle').textContent = currentGroupData.title;
+      document.getElementById('displayRate').textContent = currentGroupData.exchangeRate;
+
+      const jpShipTwd = Math.round((currentGroupData.jpShippingJpy || 0) * currentGroupData.exchangeRate);
+      const totalShipTwd = jpShipTwd + (currentGroupData.intlShippingTwd || 0);
+      document.getElementById('displayTotalShipping').textContent = totalShipTwd;
+
+      if (isHost) {
+        document.getElementById('roleTag').textContent = '👑 你是團主';
+        document.getElementById('tabHostBtn').classList.remove('hidden');
+        document.getElementById('editRate').value = currentGroupData.exchangeRate;
+        document.getElementById('editJpShipping').value = currentGroupData.jpShippingJpy || 0;
+        document.getElementById('editIntlShipping').value = currentGroupData.intlShippingTwd || 0;
+      } else {
+        document.getElementById('roleTag').textContent = '🌸 團員';
+        document.getElementById('tabHostBtn').classList.add('hidden');
+      }
+    }
+
+    // 渲染商品列表供點單
+    function renderItems() {
+      const container = document.getElementById('itemsContainer');
+      const items = currentGroupData.items || [];
+      const isHost = currentGroupData.hostUid === currentUser.uid;
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center py-10 text-gray-400 bg-white rounded-2xl border border-dashed border-gray-200">目前尚未上架商品，請團主至「⚙️ 團主管理」貼上網址抓取或新增商品！</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map((item, idx) => {
+        const twdPrice = Math.round(item.priceJpy * currentGroupData.exchangeRate);
+        const options = (item.options && item.options.length > 0) ? item.options : ['單一款式'];
+
+        const optionsHtml = options.map(opt => {
+          const key = `${item.id}__${opt}`;
+          const qty = myDraftCart[key] || 0;
+          return `
+            <div class="flex justify-between items-center bg-gray-50 px-3 py-1.5 rounded-lg mt-1.5">
+              <span class="text-xs font-medium text-gray-700">${opt}</span>
+              <div class="flex items-center gap-2">
+                <button onclick="updateQty('${item.id}', '${opt}', -1)" class="w-6 h-6 rounded-full bg-white border border-gray-300 text-gray-600 font-bold hover:bg-gray-100">-</button>
+                <span class="text-sm font-bold w-5 text-center">${qty}</span>
+                <button onclick="updateQty('${item.id}', '${opt}', 1)" class="w-6 h-6 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600">+</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-pink-100 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.name}" class="w-full h-44 object-contain bg-gray-50 p-2" onerror="this.style.display='none'" />` : ''}
+              <div class="p-4">
+                <div class="flex justify-between items-start gap-2">
+                  <h4 class="font-bold text-gray-800 text-sm leading-snug">${item.name}</h4>
+                  ${isHost ? `<button onclick="deleteItem(${idx})" class="text-xs text-red-400 hover:text-red-600 shrink-0">刪除</button>` : ''}
+                </div>
+                <div class="mt-1 text-pink-600 font-bold text-sm">¥${item.priceJpy.toLocaleString()} <span class="text-xs text-gray-400 font-normal">(約 NT$${twdPrice})</span></div>
+              </div>
+            </div>
+            <div class="px-4 pb-4">
+              ${optionsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.updateQty = (itemId, option, delta) => {
+      const key = `${itemId}__${option}`;
+      const next = (myDraftCart[key] || 0) + delta;
+      if (next <= 0) {
+        delete myDraftCart[key];
+      } else {
+        myDraftCart[key] = next;
+      }
+      renderItems();
+      recalculateAll();
+    };
+
+    // 送出個人訂單至 Firebase
+    window.submitMyOrder = async () => {
+      const nick = document.getElementById('memberNickname').value.trim();
+      if (!nick) return alert('請先在上方輸入你的「跟團暱稱」再送出訂單喔！');
+      localStorage.setItem('sakura_nick', nick);
+
+      const orderDocId = `${currentGroupId}_${currentUser.uid}`;
+      await setDoc(doc(db, 'orders', orderDocId), {
+        groupId: currentGroupId,
+        userUid: currentUser.uid,
+        userName: nick,
+        cart: myDraftCart,
+        updatedAt: Date.now()
+      }, { merge: true });
+
+      alert('✅ 你的訂單已儲存並同步給團主！');
+    };
+
+    // 計算個人金額、全團彙總、以及運費均分
+    function recalculateAll() {
+      if (!currentGroupData) return;
+      const itemsMap = {};
+      (currentGroupData.items || []).forEach(it => itemsMap[it.id] = it);
+      const rate = currentGroupData.exchangeRate || 0.215;
+
+      // 總運費（台幣）
+      const jpShipTwd = Math.round((currentGroupData.jpShippingJpy || 0) * rate);
+      const totalShipTwd = jpShipTwd + (currentGroupData.intlShippingTwd || 0);
+
+      // 篩選出有實際購買商品的人（參與分攤運費的人數）
+      const activeOrders = allOrders.filter(ord => {
+        return Object.values(ord.cart || {}).some(q => q > 0);
+      });
+
+      const activeCount = activeOrders.length;
+      const perPersonShipping = activeCount > 0 ? Math.ceil(totalShipTwd / activeCount) : 0;
+
+      // 更新個人底部預覽條
+      let myJpy = 0;
+      Object.entries(myDraftCart).forEach(([key, qty]) => {
+        const [itemId] = key.split('__');
+        if (itemsMap[itemId]) myJpy += itemsMap[itemId].priceJpy * qty;
+      });
+      const myGoodsTwd = Math.round(myJpy * rate);
+      // 預估個人運費（若自己還沒送出訂單，分母加 1 試算）
+      const myIsSaved = activeOrders.some(o => o.userUid === currentUser.uid);
+      const estDivisor = myIsSaved ? activeCount : (activeCount + 1);
+      const myEstShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(totalShipTwd / estDivisor) : 0;
+
+      document.getElementById('myJpyTotal').textContent = `¥${myJpy.toLocaleString()}`;
+      document.getElementById('myTwdGoods').textContent = myGoodsTwd.toLocaleString();
+      document.getElementById('myFinalTotal').textContent = (myGoodsTwd + myEstShip).toLocaleString();
+
+      // 統計全團彙總表 & 個人帳單
+      const aggregate = {}; // { "itemName (opt)": qty }
+      const isHost = currentGroupData.hostUid === currentUser.uid;
+
+      document.getElementById('participantCountBadge').textContent =
+        `總運費 NT$${totalShipTwd} ÷ ${activeCount} 人 = 每人 NT$${perPersonShipping}`;
+
+      const billsHtml = activeOrders.map(ord => {
+        let userJpy = 0;
+        const details = [];
+
+        Object.entries(ord.cart || {}).forEach(([key, qty]) => {
+          if (qty <= 0) return;
+          const [itemId, opt] = key.split('__');
+          const item = itemsMap[itemId];
+          if (!item) return;
+
+          userJpy += item.priceJpy * qty;
+          const label = opt === '單一款式' ? item.name : `${item.name} [${opt}]`;
+          details.push(`${label} x${qty}`);
+          aggregate[label] = (aggregate[label] || 0) + qty;
+        });
+
+        const userGoodsTwd = Math.round(userJpy * rate);
+        const userTotalTwd = userGoodsTwd + perPersonShipping;
+
+        return `
+          <div class="p-3.5 rounded-xl border ${ord.isPaid ? 'bg-green-50/60 border-green-200' : 'bg-gray-50 border-gray-200'}">
+            <div class="flex justify-between items-center">
+              <div class="font-bold text-gray-800">${ord.userName} ${ord.isPaid ? '<span class="text-xs text-green-600 ml-1">✔ 已付款</span>' : ''}</div>
+              <div class="text-right">
+                <span class="text-base font-bold text-pink-600">NT$ ${userTotalTwd.toLocaleString()}</span>
+                <div class="text-[11px] text-gray-500">商品 $${userGoodsTwd} + 運費 $${perPersonShipping}</div>
+              </div>
+            </div>
+            <div class="text-xs text-gray-600 mt-1.5 leading-relaxed">${details.join('、')}</div>
+            ${isHost ? `
+              <div class="mt-2 pt-2 border-t border-gray-200/70 flex justify-end">
+                <button onclick="togglePaid('${ord.id}', ${!ord.isPaid})" class="text-xs px-3 py-1 rounded-lg font-medium ${ord.isPaid ? 'bg-gray-200 text-gray-700' : 'bg-green-600 text-white'}">
+                  ${ord.isPaid ? '取消已付款' : '標記為已收款'}
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('memberBillsList').innerHTML = billsHtml || '<div class="text-sm text-gray-400">尚無團員送出訂單</div>';
+
+      const aggEntries = Object.entries(aggregate);
+      document.getElementById('aggregateList').innerHTML = aggEntries.length > 0
+        ? aggEntries.map(([label, qty]) => `
+            <div class="py-2 flex justify-between items-center">
+              <span class="text-gray-700">${label}</span>
+              <span class="font-bold text-pink-600 bg-pink-50 px-2.5 py-0.5 rounded-lg">x ${qty}</span>
+            </div>
+          `).join('')
+        : '<div class="text-sm text-gray-400 py-2">尚無訂購統計</div>';
+    }
+
+    // 呼叫 Vercel API 自動抓取官網網址
+    window.scrapeOfficialUrl = async () => {
+      const url = document.getElementById('scrapeUrlInput').value.trim();
+      if (!url) return alert('請輸入櫻坂官網商品網址！');
+
+      const btn = document.getElementById('scrapeBtn');
+      const status = document.getElementById('scrapeStatus');
+      btn.disabled = true;
+      btn.textContent = '抓取中...';
+      status.textContent = '正在連線解析官網頁面，請稍候...';
+
+      try {
+        const res = await fetch(`/api/scrape?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || '抓取失敗');
+        }
+
+        const newItems = data.items.map(it => ({
+          id: 'item_' + Math.random().toString(36).substring(2, 8),
+          name: it.name,
+          priceJpy: it.priceJpy,
+          imageUrl: it.imageUrl,
+          options: []
+        }));
+
+        const updatedItems = [...(currentGroupData.items || []), ...newItems];
+        await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
+
+        status.textContent = `✅ 成功匯入 ${newItems.length} 項商品！`;
+        document.getElementById('scrapeUrlInput').value = '';
+      } catch (err) {
+        status.textContent = `❌ ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '自動抓取';
+      }
+    };
+
+    // 手動新增單項商品
+    window.addManualItem = async () => {
+      const name = document.getElementById('manualName').value.trim();
+      const priceJpy = parseInt(document.getElementById('manualPrice').value, 10);
+      const imageUrl = document.getElementById('manualImage').value.trim();
+      const optionsRaw = document.getElementById('manualOptions').value.trim();
+
+      if (!name || !priceJpy) return alert('請至少填寫「商品名稱」與「日幣價格」！');
+
+      const options = optionsRaw ? optionsRaw.split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
+      const newItem = {
+        id: 'item_' + Math.random().toString(36).substring(2, 8),
+        name,
+        priceJpy,
+        imageUrl,
+        options
+      };
+
+      const updatedItems = [...(currentGroupData.items || []), newItem];
+      await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
+
+      document.getElementById('manualName').value = '';
+      document.getElementById('manualPrice').value = '';
+      document.getElementById('manualImage').value = '';
+      document.getElementById('manualOptions').value = '';
+      alert('✅ 商品已新增！');
+    };
+
+    window.deleteItem = async (idx) => {
+      if (!confirm('確定要刪除這項商品嗎？')) return;
+      const updatedItems = [...currentGroupData.items];
+      updatedItems.splice(idx, 1);
+      await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
+    };
+
+    window.saveGroupSettings = async () => {
+      const exchangeRate = parseFloat(document.getElementById('editRate').value) || 0.215;
+      const jpShippingJpy = parseInt(document.getElementById('editJpShipping').value, 10) || 0;
+      const intlShippingTwd = parseInt(document.getElementById('editIntlShipping').value, 10) || 0;
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        exchangeRate,
+        jpShippingJpy,
+        intlShippingTwd
+      });
+      alert('✅ 匯率與運費已更新，所有團員應付金額已自動重新分攤！');
+    };
+
+    window.togglePaid = async (orderId, status) => {
+      await updateDoc(doc(db, 'orders', orderId), { isPaid: status });
+    };
+
+    window.saveNickname = () => {
+      const nick = document.getElementById('memberNickname').value.trim();
+      if (nick) {
+        localStorage.setItem('sakura_nick', nick);
+        alert('暱稱已儲存！');
+      }
+    };
+
+    window.copyShareLink = () => {
+      navigator.clipboard.writeText(window.location.href);
+      alert('📋 已複製專屬跟團連結，快貼給朋友吧！');
+    };
+
+    window.switchTab = (tab) => {
+      ['order', 'summary', 'host'].forEach(t => {
+        document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.add('hidden');
+        const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
+        btn.classList.remove('bg-pink-500', 'text-white');
+        btn.classList.add('text-gray-600');
+      });
+      document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}Btn`);
+      activeBtn.classList.add('bg-pink-500', 'text-white');
+      activeBtn.classList.remove('text-gray-600');
+    };
+  </script>
+</body>
+</html>
