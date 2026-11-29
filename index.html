@@ -8,9 +8,12 @@
   <style>
     body { background-color: #fdf8fa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .sakura-gradient { background: linear-gradient(135deg, #f3a6c0 0%, #d87a9e 100%); }
+    /* 隱藏分類橫向捲軸但保留滑動 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="text-gray-800 pb-20">
+<body class="text-gray-800 pb-24">
 
   <!-- 頂部導覽列 -->
   <header class="sakura-gradient text-white shadow-md sticky top-0 z-30">
@@ -86,7 +89,7 @@
         </div>
       </div>
 
-      <!-- 分頁切換選單 -->
+      <!-- 主分頁切換選單 -->
       <div id="groupTabBar" class="flex bg-white p-1 rounded-xl shadow-sm border border-pink-100">
         <button id="tabOrderBtn" onclick="switchTab('order')" class="flex-1 py-2 text-sm font-bold rounded-lg bg-pink-500 text-white transition">🛍️ 我要點單</button>
         <button id="tabSummaryBtn" onclick="switchTab('summary')" class="flex-1 py-2 text-sm font-bold rounded-lg text-gray-600 hover:bg-pink-50 transition">📊 統計與分帳</button>
@@ -95,6 +98,17 @@
 
       <!-- 分頁 1：團員點單區 -->
       <div id="tabOrder" class="space-y-4">
+        <!-- 商品分類頁籤 + 關鍵字搜尋列 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-3 space-y-2.5 sticky top-14 z-20">
+          <div id="categoryTabsContainer" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <!-- 分類頁籤動態產生 -->
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="orderSearchInput" type="text" oninput="renderItems()" placeholder="🔍 搜尋商品或成員名稱（例如：森田、推巾、生寫...）" class="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-1.5 text-xs focus:outline-none focus:border-pink-400 focus:bg-white" />
+            <button id="clearSearchBtn" onclick="clearOrderSearch()" class="hidden text-xs text-gray-400 hover:text-gray-600 px-2 py-1">清除</button>
+          </div>
+        </div>
+
         <div id="itemsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <!-- 商品卡片動態產生 -->
         </div>
@@ -131,13 +145,13 @@
         </div>
       </div>
 
-      <!-- 分頁 3：團主管理後台（自動抓網址 + 商品清單管理 + 運費設定） -->
+      <!-- 分頁 3：團主管理後台（自動抓網址 + 分類管理 + 商品清單管理 + 運費設定） -->
       <div id="tabHost" class="hidden space-y-5">
         
         <!-- 自動抓取官網商品 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
           <h3 class="font-bold text-pink-700">🌐 從櫻坂官網自動抓取商品</h3>
-          <p class="text-xs text-gray-500">貼上櫻坂46官方商店的商品頁面或周邊列表網址，系統會自動擷取名稱、日幣價格、圖片與尺寸/款式。</p>
+          <p class="text-xs text-gray-500">貼上櫻坂46官方商店的商品頁面或周邊列表網址，系統會自動擷取名稱、日幣價格、圖片、尺寸/款式，並自動歸類商品頁籤。</p>
           <div class="flex gap-2">
             <input id="scrapeUrlInput" type="url" placeholder="https://store.plusmember.jp/sakurazaka46/..." class="flex-1 border border-gray-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-pink-400" />
             <button id="scrapeBtn" onclick="scrapeOfficialUrl()" class="bg-pink-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-pink-700 whitespace-nowrap">
@@ -155,30 +169,58 @@
             <input id="manualPrice" type="number" placeholder="日幣價格（例如：3500）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
             <input id="manualImage" type="url" placeholder="圖片網址（選填）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
             <input id="manualOptions" type="text" placeholder="尺寸/款式，用逗號分隔（例如：S, M, L, XL, XXL）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualCategory" type="text" placeholder="所屬分類頁籤（留空則自動偵測歸類）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm sm:col-span-2" />
           </div>
           <button onclick="addManualItem()" class="bg-gray-800 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-gray-700">
             加入商品清單
           </button>
         </div>
 
-        <!-- 已上架商品管理（批次勾選刪除 / 設定衣服尺寸） -->
+        <!-- 分類頁籤管理（重新自動分類 / 頁籤改名 / 排序 / 新增） -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="font-bold text-gray-800">🏷️ 商品分類頁籤管理</h3>
+              <p class="text-xs text-gray-500 mt-0.5">可重新自動偵測歸類、修改頁籤名稱，或調整頁籤顯示順序。</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="addCustomCategory()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg font-bold">
+                ＋ 新增頁籤
+              </button>
+              <button onclick="reAutoCategorizeAll()" class="text-xs bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 px-3 py-1.5 rounded-lg font-bold">
+                🪄 全部重新自動分類
+              </button>
+            </div>
+          </div>
+
+          <div id="hostCategoryManagerList" class="space-y-2"></div>
+        </div>
+
+        <!-- 已上架商品管理（批次勾選刪除 / 設定衣服尺寸 / 批次改分類） -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <h3 class="font-bold text-gray-800">🗂️ 已上架商品管理</h3>
-            <span class="text-xs text-gray-400">可勾選多項批次刪除或設定衣服尺寸</span>
+            <div class="flex items-center gap-2">
+              <select id="hostCategoryFilter" onchange="renderHostItemList()" class="border border-gray-300 rounded-lg px-2.5 py-1 text-xs bg-white focus:outline-none focus:border-pink-400">
+                <option value="__ALL__">顯示全部分類</option>
+              </select>
+            </div>
           </div>
 
           <!-- 團主商品批次管理列 -->
           <div id="hostBatchBar" class="hidden flex flex-wrap items-center justify-between gap-2 bg-pink-50 border border-pink-200 rounded-xl px-3 py-2 text-xs">
             <label class="flex items-center gap-2 font-bold text-gray-700 cursor-pointer">
               <input type="checkbox" id="selectAllItemsCheckbox" onchange="toggleSelectAllItems(this.checked)" class="w-4 h-4 accent-pink-600 rounded" />
-              <span>全選商品（已選 <span id="selectedItemCount">0</span> 項）</span>
+              <span>全選目前篩選（已選 <span id="selectedItemCount">0</span> 項）</span>
             </label>
-            <div class="flex items-center gap-2">
-              <button onclick="batchSetClothingSizes()" class="bg-white border border-pink-300 text-pink-700 px-3 py-1.5 rounded-lg font-bold hover:bg-pink-100">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="batchSetCategory()" class="bg-white border border-pink-300 text-pink-700 px-2.5 py-1.5 rounded-lg font-bold hover:bg-pink-100">
+                🏷️ 批次改分類
+              </button>
+              <button onclick="batchSetClothingSizes()" class="bg-white border border-pink-300 text-pink-700 px-2.5 py-1.5 rounded-lg font-bold hover:bg-pink-100">
                 👕 批次設衣服尺寸
               </button>
-              <button onclick="batchDeleteSelectedItems()" class="bg-red-600 text-white px-3 py-1.5 rounded-lg font-bold hover:bg-red-700">
+              <button onclick="batchDeleteSelectedItems()" class="bg-red-600 text-white px-2.5 py-1.5 rounded-lg font-bold hover:bg-red-700">
                 🗑️ 刪除已勾選
               </button>
             </div>
@@ -240,6 +282,73 @@
     let allOrders = [];
     let myDraftCart = {}; // { "itemId__option": qty }
     let selectedItemIds = new Set();
+    let activeOrderCategory = '__ALL__';
+
+    // 櫻坂46 周邊自動偵測分類規則（依序比對商品名稱）
+    const CATEGORY_RULES = [
+      { label: '生寫真', keywords: ['生写真', '生寫', 'フォトセット', 'ランダム写真'] },
+      { label: '推巾・毛巾', keywords: ['マフラータオル', 'タオル', '推巾', 'フェイスタオル', 'スポーツタオル', 'バスタオル', 'ハンドタオル'] },
+      { label: '服飾・穿戴', keywords: ['Tシャツ', 'パーカー', 'フーディー', 'スウェット', 'ジャケット', 'ブルゾン', 'シャツ', 'キャップ', 'ハット', 'ニット', 'ソックス', '靴下', 'ユニフォーム'] },
+      { label: '立牌・鑰匙圈・徽章', keywords: ['アクリルスタンド', 'アクスタ', 'キーホルダー', 'チャーム', '缶バッジ', 'ピンバッジ', 'ステッカー', 'シール', 'ラバーバンド', 'ラババン', 'クリアファイル', 'ポストカード'] },
+      { label: '包包・收納・相簿', keywords: ['トートバッグ', 'バッグ', 'ポーチ', 'サコッシュ', 'リュック', 'フォトアルバム', 'アルバム', 'ホルダー', 'ケース', 'ウォレット', 'パスケース'] },
+      { label: '應援棒・應援小物', keywords: ['ペンライト', 'サイリウム', 'スティックライト', 'うちわ', '団扇', 'リストバンド', 'フラッグ'] }
+    ];
+    const DEFAULT_CATEGORY = '其他周邊';
+
+    function detectCategoryFromName(name) {
+      const text = String(name || '').toLowerCase();
+      for (const rule of CATEGORY_RULES) {
+        if (rule.keywords.some(kw => text.includes(kw.toLowerCase()))) {
+          return rule.label;
+        }
+      }
+      return DEFAULT_CATEGORY;
+    }
+
+    // 取得目前所有分類清單（合併自訂頁籤順序 + 商品實際分類，確保不漏任何商品）
+    function getOrderedCategories() {
+      const items = currentGroupData?.items || [];
+      const savedOrder = Array.isArray(currentGroupData?.categoryOrder) ? currentGroupData.categoryOrder : [];
+      const existingCats = new Set(items.map(it => (it.category || '').trim() || detectCategoryFromName(it.name)));
+
+      const result = [];
+      const seen = new Set();
+
+      // 1. 先照團主設定的頁籤順序加入
+      for (const cat of savedOrder) {
+        const clean = String(cat || '').trim();
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          result.push(clean);
+        }
+      }
+
+      // 2. 補上商品裡出現但還沒在 savedOrder 裡的分類（照預設規則順序）
+      for (const rule of CATEGORY_RULES) {
+        if (existingCats.has(rule.label) && !seen.has(rule.label)) {
+          seen.add(rule.label);
+          result.push(rule.label);
+        }
+      }
+
+      // 3. 補上其餘自訂分類與「其他周邊」
+      for (const cat of existingCats) {
+        if (cat !== DEFAULT_CATEGORY && !seen.has(cat)) {
+          seen.add(cat);
+          result.push(cat);
+        }
+      }
+      if (existingCats.has(DEFAULT_CATEGORY) && !seen.has(DEFAULT_CATEGORY)) {
+        seen.add(DEFAULT_CATEGORY);
+        result.push(DEFAULT_CATEGORY);
+      }
+
+      return result;
+    }
+
+    function getItemCategory(item) {
+      return (item.category && String(item.category).trim()) ? String(item.category).trim() : detectCategoryFromName(item.name);
+    }
 
     function isOrderOnlyMode() {
       const params = new URLSearchParams(window.location.search);
@@ -292,6 +401,7 @@
         jpShippingJpy: 0,
         intlShippingTwd: 0,
         items: [],
+        categoryOrder: [],
         createdAt: Date.now()
       });
 
@@ -321,6 +431,7 @@
     function enterGroup(groupId) {
       currentGroupId = groupId;
       selectedItemIds.clear();
+      activeOrderCategory = '__ALL__';
       document.getElementById('homeView').classList.add('hidden');
       document.getElementById('groupView').classList.remove('hidden');
 
@@ -334,8 +445,15 @@
         const validIds = new Set((currentGroupData.items || []).map(it => it.id));
         selectedItemIds = new Set(Array.from(selectedItemIds).filter(id => validIds.has(id)));
 
+        const categories = getOrderedCategories();
+        if (activeOrderCategory !== '__ALL__' && !categories.includes(activeOrderCategory)) {
+          activeOrderCategory = '__ALL__';
+        }
+
         renderGroupHeader();
+        renderCategoryTabs();
         renderItems();
+        renderHostCategoryManager();
         renderHostItemList();
         recalculateAll();
       });
@@ -347,7 +465,6 @@
         snapshot.forEach(d => {
           const data = d.data();
           allOrders.push({ id: d.id, ...data });
-          // 同步載入自己已儲存的訂單
           if (data.userUid === currentUser.uid) {
             myDraftCart = { ...(data.cart || {}) };
             renderItems();
@@ -373,7 +490,6 @@
       const shipPreviewRow = document.getElementById('shippingPreviewRow');
 
       if (orderOnly) {
-        // 團員點單連結：開放「我要點單」與「我的訂單/分帳明細」，隱藏團主管理與全團彙總表
         document.getElementById('roleTag').textContent = '🌸 團員點單';
         document.getElementById('tabSummaryBtn').textContent = '🧾 我的訂單明細';
         if (tabHostBtn) tabHostBtn.classList.add('hidden');
@@ -396,19 +512,93 @@
       }
     }
 
-    // 渲染商品列表供點單
-    function renderItems() {
-      const container = document.getElementById('itemsContainer');
+    // 渲染「我要點單」上方的商品分類頁籤
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabsContainer');
+      if (!container || !currentGroupData) return;
+
       const items = currentGroupData.items || [];
-      const isHost = currentGroupData.hostUid === currentUser.uid;
+      const categories = getOrderedCategories();
+
+      // 計算各分類商品數
+      const counts = { __ALL__: items.length };
+      items.forEach(it => {
+        const c = getItemCategory(it);
+        counts[c] = (counts[c] || 0) + 1;
+      });
+
+      const allTabs = [
+        { key: '__ALL__', label: `全部 (${counts.__ALL__})` },
+        ...categories.map(cat => ({ key: cat, label: `${cat} (${counts[cat] || 0})` }))
+      ];
+
+      container.innerHTML = allTabs.map(tab => {
+        const isActive = activeOrderCategory === tab.key;
+        const safeKey = escapeHtml(tab.key);
+        return `
+          <button
+            onclick="selectOrderCategory('${safeKey}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 ${
+              isActive
+                ? 'bg-pink-600 text-white shadow-sm'
+                : 'bg-pink-50/70 text-gray-600 hover:bg-pink-100'
+            }"
+          >
+            ${escapeHtml(tab.label)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.selectOrderCategory = (categoryKey) => {
+      activeOrderCategory = categoryKey;
+      renderCategoryTabs();
+      renderItems();
+    };
+
+    window.clearOrderSearch = () => {
+      const input = document.getElementById('orderSearchInput');
+      if (input) input.value = '';
+      renderItems();
+    };
+
+    // 渲染商品列表供點單（支援分類頁籤篩選 + 關鍵字搜尋）
+    window.renderItems = function() {
+      const container = document.getElementById('itemsContainer');
+      const items = currentGroupData?.items || [];
+      const isHost = currentGroupData?.hostUid === currentUser?.uid;
       const showHostActions = isHost && !isOrderOnlyMode();
+
+      const searchInput = document.getElementById('orderSearchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      const keyword = (searchInput ? searchInput.value.trim().toLowerCase() : '');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !keyword);
+      }
 
       if (items.length === 0) {
         container.innerHTML = `<div class="col-span-full text-center py-10 text-gray-400 bg-white rounded-2xl border border-dashed border-gray-200">目前尚未上架商品，請團主至「⚙️ 團主管理」貼上網址抓取或新增商品！</div>`;
         return;
       }
 
-      container.innerHTML = items.map((item, idx) => {
+      // 保留原始 index 以利團主直接編輯/刪除
+      const filtered = items
+        .map((item, idx) => ({ item, idx, cat: getItemCategory(item) }))
+        .filter(({ item, cat }) => {
+          const matchCat = activeOrderCategory === '__ALL__' || cat === activeOrderCategory;
+          if (!matchCat) return false;
+          if (!keyword) return true;
+          const inName = String(item.name || '').toLowerCase().includes(keyword);
+          const inOpts = (item.options || []).some(o => String(o).toLowerCase().includes(keyword));
+          return inName || inOpts;
+        });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center py-10 text-gray-400 bg-white rounded-2xl border border-dashed border-gray-200">此分類或搜尋條件下沒有符合的商品</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(({ item, idx, cat }) => {
         const twdPrice = Math.round(item.priceJpy * currentGroupData.exchangeRate);
         const options = (item.options && item.options.length > 0) ? item.options : ['單一款式'];
 
@@ -432,15 +622,17 @@
             <div>
               ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.name)}" class="w-full h-44 object-contain bg-gray-50 p-2" onerror="this.style.display='none'" />` : ''}
               <div class="p-4">
-                <div class="flex justify-between items-start gap-2">
-                  <h4 class="font-bold text-gray-800 text-sm leading-snug">${escapeHtml(item.name)}</h4>
+                <div class="flex justify-between items-center gap-2 mb-1.5">
+                  <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-pink-50 text-pink-600 border border-pink-100">${escapeHtml(cat)}</span>
                   ${showHostActions ? `
                     <div class="flex gap-2 shrink-0">
+                      <button onclick="changeSingleItemCategory(${idx})" class="text-xs text-gray-500 hover:text-pink-600 hover:underline">改分類</button>
                       <button onclick="setItemSizes(${idx})" class="text-xs text-pink-600 hover:underline">改尺寸</button>
                       <button onclick="deleteItem(${idx})" class="text-xs text-red-400 hover:text-red-600">刪除</button>
                     </div>
                   ` : ''}
                 </div>
+                <h4 class="font-bold text-gray-800 text-sm leading-snug">${escapeHtml(item.name)}</h4>
                 <div class="mt-1 text-pink-600 font-bold text-sm">¥${item.priceJpy.toLocaleString()} <span class="text-xs text-gray-400 font-normal">(約 NT$${twdPrice})</span></div>
               </div>
             </div>
@@ -450,12 +642,204 @@
           </div>
         `;
       }).join('');
+    };
+
+    // ==================== 團主後台：分類頁籤管理 ====================
+    function renderHostCategoryManager() {
+      const listEl = document.getElementById('hostCategoryManagerList');
+      const filterSelect = document.getElementById('hostCategoryFilter');
+      if (!listEl || !currentGroupData) return;
+
+      const items = currentGroupData.items || [];
+      const categories = getOrderedCategories();
+
+      // 同步更新商品管理區的分類篩選下拉
+      if (filterSelect) {
+        const prevVal = filterSelect.value || '__ALL__';
+        filterSelect.innerHTML = `
+          <option value="__ALL__">顯示全部分類 (${items.length})</option>
+          ${categories.map(cat => {
+            const cnt = items.filter(it => getItemCategory(it) === cat).length;
+            return `<option value="${escapeHtml(cat)}">${escapeHtml(cat)} (${cnt})</option>`;
+          }).join('')}
+        `;
+        filterSelect.value = categories.includes(prevVal) ? prevVal : '__ALL__';
+      }
+
+      if (categories.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-gray-400 text-center py-3">上架商品後會自動產生分類頁籤，也可先點上方「＋ 新增頁籤」建立</p>`;
+        return;
+      }
+
+      listEl.innerHTML = categories.map((cat, cIdx) => {
+        const count = items.filter(it => getItemCategory(it) === cat).length;
+        const safeCat = escapeHtml(cat);
+        return `
+          <div class="flex items-center justify-between gap-2 bg-gray-50 border border-gray-200/80 rounded-xl px-3.5 py-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-bold text-gray-800 truncate">${safeCat}</span>
+              <span class="text-[11px] bg-white border border-gray-200 text-gray-500 px-2 py-0.5 rounded-full shrink-0">${count} 項商品</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="moveCategoryOrder(${cIdx}, -1)" ${cIdx === 0 ? 'disabled' : ''} title="往前移" class="px-2 py-1 rounded bg-white border border-gray-200 text-gray-600 hover:bg-gray-100 disabled:opacity-30">↑</button>
+              <button onclick="moveCategoryOrder(${cIdx}, 1)" ${cIdx === categories.length - 1 ? 'disabled' : ''} title="往後移" class="px-2 py-1 rounded bg-white border border-gray-200 text-gray-600 hover:bg-gray-100 disabled:opacity-30">↓</button>
+              <button onclick="renameCategoryTab('${safeCat}')" class="px-2.5 py-1 rounded bg-pink-50 text-pink-700 border border-pink-200 font-bold hover:bg-pink-100">
+                改頁籤名
+              </button>
+              ${count === 0 ? `
+                <button onclick="removeEmptyCategoryTab('${safeCat}')" class="px-2 py-1 rounded text-red-400 hover:text-red-600">刪除</button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
-    // 渲染團主管理下的商品清單（支援勾選批次刪除與設定衣服尺寸）
-    function renderHostItemList() {
+    // 新增自訂分類頁籤
+    window.addCustomCategory = async () => {
+      const input = prompt('請輸入要新增的商品分類頁籤名稱（例如：扭蛋・隨機小物）：');
+      if (!input || !input.trim()) return;
+      const newCat = input.trim();
+      const categories = getOrderedCategories();
+      if (categories.includes(newCat)) {
+        return alert('這個分類頁籤已經存在囉！');
+      }
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        categoryOrder: [...categories, newCat]
+      });
+    };
+
+    // 修改分類頁籤名稱（同時把該分類底下所有商品的 category 一起更新成新名稱）
+    window.renameCategoryTab = async (oldName) => {
+      const input = prompt(`將分類頁籤「${oldName}」重新命名為：`, oldName);
+      if (!input || !input.trim() || input.trim() === oldName) return;
+      const newName = input.trim();
+
+      const categories = getOrderedCategories();
+      const updatedOrder = [];
+      const seen = new Set();
+      for (const c of categories) {
+        const mapped = c === oldName ? newName : c;
+        if (!seen.has(mapped)) {
+          seen.add(mapped);
+          updatedOrder.push(mapped);
+        }
+      }
+
+      const updatedItems = (currentGroupData?.items || []).map(it => {
+        const currentCat = getItemCategory(it);
+        if (currentCat === oldName) {
+          return { ...it, category: newName };
+        }
+        return { ...it, category: currentCat };
+      });
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        items: updatedItems,
+        categoryOrder: updatedOrder
+      });
+      alert(`✅ 已將頁籤「${oldName}」更名為「${newName}」！`);
+    };
+
+    // 調整分類頁籤排序
+    window.moveCategoryOrder = async (index, delta) => {
+      const categories = getOrderedCategories();
+      const targetIdx = index + delta;
+      if (targetIdx < 0 || targetIdx >= categories.length) return;
+      const temp = categories[index];
+      categories[index] = categories[targetIdx];
+      categories[targetIdx] = temp;
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        categoryOrder: categories
+      });
+    };
+
+    // 刪除空分類頁籤
+    window.removeEmptyCategoryTab = async (catName) => {
+      const categories = getOrderedCategories().filter(c => c !== catName);
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        categoryOrder: categories
+      });
+    };
+
+    // 全部商品重新依名稱關鍵字自動偵測分類
+    window.reAutoCategorizeAll = async () => {
+      const items = currentGroupData?.items || [];
+      if (items.length === 0) return alert('目前沒有商品可分類！');
+      if (!confirm('確定要依據商品名稱重新自動偵測所有商品的分類嗎？（原有的手動分類會被覆蓋）')) return;
+
+      const updatedItems = items.map(it => ({
+        ...it,
+        category: detectCategoryFromName(it.name)
+      }));
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        items: updatedItems,
+        categoryOrder: []
+      });
+      alert('✅ 已完成全部商品自動歸類！');
+    };
+
+    // 單一商品手動調整分類
+    window.changeSingleItemCategory = async (idx) => {
+      const items = [...(currentGroupData?.items || [])];
+      const target = items[idx];
+      if (!target) return;
+
+      const categories = getOrderedCategories();
+      const currentCat = getItemCategory(target);
+      const hint = categories.length > 0 ? `
+現有頁籤：${categories.join('、')}` : '';
+      const input = prompt(
+        `設定「${target.name}」所屬的分類頁籤（可直接輸入新頁籤名稱）：${hint}`,
+        currentCat
+      );
+      if (!input || !input.trim()) return;
+      const chosenCat = input.trim();
+
+      items[idx] = { ...target, category: chosenCat };
+      const nextOrder = categories.includes(chosenCat) ? categories : [...categories, chosenCat];
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        items,
+        categoryOrder: nextOrder
+      });
+    };
+
+    // 批次調整已勾選商品的分類
+    window.batchSetCategory = async () => {
+      if (selectedItemIds.size === 0) {
+        return alert('請先勾選要調整分類的商品！');
+      }
+      const categories = getOrderedCategories();
+      const hint = categories.length > 0 ? `
+現有頁籤：${categories.join('、')}` : '';
+      const input = prompt(
+        `將已勾選的 ${selectedItemIds.size} 項商品移至哪個分類頁籤？（可輸入現有或全新名稱）：${hint}`,
+        categories[0] || '生寫真'
+      );
+      if (!input || !input.trim()) return;
+      const chosenCat = input.trim();
+
+      const updatedItems = (currentGroupData?.items || []).map(it => {
+        if (!selectedItemIds.has(it.id)) return it;
+        return { ...it, category: chosenCat };
+      });
+      const nextOrder = categories.includes(chosenCat) ? categories : [...categories, chosenCat];
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        items: updatedItems,
+        categoryOrder: nextOrder
+      });
+      alert(`✅ 已將 ${selectedItemIds.size} 項商品歸類至「${chosenCat}」！`);
+    };
+
+    // 渲染團主管理下的商品清單（支援分類篩選、勾選批次刪除、批次改分類、設定衣服尺寸）
+    window.renderHostItemList = function() {
       const container = document.getElementById('hostItemList');
       const batchBar = document.getElementById('hostBatchBar');
+      const filterSelect = document.getElementById('hostCategoryFilter');
       if (!container || !currentGroupData) return;
 
       const items = currentGroupData.items || [];
@@ -467,11 +851,22 @@
 
       if (batchBar) batchBar.classList.remove('hidden');
 
-      container.innerHTML = items.map((item, idx) => {
+      const filterCat = filterSelect ? filterSelect.value : '__ALL__';
+      const filteredList = items
+        .map((item, idx) => ({ item, idx, cat: getItemCategory(item) }))
+        .filter(({ cat }) => filterCat === '__ALL__' || cat === filterCat);
+
+      if (filteredList.length === 0) {
+        container.innerHTML = `<p class="text-sm text-gray-400 py-4 text-center">此分類下目前沒有商品</p>`;
+        updateSelectedCountUI();
+        return;
+      }
+
+      container.innerHTML = filteredList.map(({ item, idx, cat }) => {
         const checked = selectedItemIds.has(item.id) ? 'checked' : '';
         const sizeText = (item.options && item.options.length > 0)
           ? `尺寸/款式：${item.options.join(' / ')}`
-          : '未設定尺寸/款式（單一規格）';
+          : '單一規格';
 
         return `
           <div class="flex items-center justify-between gap-3 border border-gray-100 rounded-xl p-3 hover:bg-pink-50/40">
@@ -479,12 +874,18 @@
               <input type="checkbox" ${checked} onchange="toggleSelectItem('${item.id}', this.checked)" class="w-4 h-4 accent-pink-600 rounded shrink-0" />
               ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.name)}" class="w-12 h-12 object-cover rounded-lg border shrink-0" onerror="this.style.display='none'" />` : ''}
               <div class="min-w-0">
-                <div class="font-bold text-sm text-gray-800 truncate">${escapeHtml(item.name)}</div>
+                <div class="flex items-center gap-1.5 mb-0.5">
+                  <span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-pink-100 text-pink-700 shrink-0">${escapeHtml(cat)}</span>
+                  <span class="font-bold text-sm text-gray-800 truncate">${escapeHtml(item.name)}</span>
+                </div>
                 <div class="text-xs text-gray-500">¥${Number(item.priceJpy || 0).toLocaleString()}・<span class="text-pink-600">${escapeHtml(sizeText)}</span></div>
               </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button onclick="setItemSizes(${idx})" class="text-xs bg-pink-50 text-pink-700 border border-pink-200 px-2.5 py-1 rounded-lg font-bold hover:bg-pink-100">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="changeSingleItemCategory(${idx})" class="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded-lg font-medium hover:bg-gray-200">
+                改分類
+              </button>
+              <button onclick="setItemSizes(${idx})" class="text-xs bg-pink-50 text-pink-700 border border-pink-200 px-2 py-1 rounded-lg font-bold hover:bg-pink-100">
                 設尺寸
               </button>
               <button onclick="deleteItem(${idx})" class="text-xs text-red-500 hover:underline px-1.5 py-1">
@@ -496,7 +897,7 @@
       }).join('');
 
       updateSelectedCountUI();
-    }
+    };
 
     window.toggleSelectItem = (itemId, isChecked) => {
       if (isChecked) {
@@ -509,9 +910,14 @@
 
     window.toggleSelectAllItems = (isChecked) => {
       const items = currentGroupData?.items || [];
-      selectedItemIds.clear();
+      const filterSelect = document.getElementById('hostCategoryFilter');
+      const filterCat = filterSelect ? filterSelect.value : '__ALL__';
+
+      const visibleItems = items.filter(it => filterCat === '__ALL__' || getItemCategory(it) === filterCat);
       if (isChecked) {
-        items.forEach(it => selectedItemIds.add(it.id));
+        visibleItems.forEach(it => selectedItemIds.add(it.id));
+      } else {
+        visibleItems.forEach(it => selectedItemIds.delete(it.id));
       }
       renderHostItemList();
     };
@@ -520,9 +926,13 @@
       const countEl = document.getElementById('selectedItemCount');
       const selectAllEl = document.getElementById('selectAllItemsCheckbox');
       const items = currentGroupData?.items || [];
+      const filterSelect = document.getElementById('hostCategoryFilter');
+      const filterCat = filterSelect ? filterSelect.value : '__ALL__';
+      const visibleItems = items.filter(it => filterCat === '__ALL__' || getItemCategory(it) === filterCat);
+
       if (countEl) countEl.textContent = String(selectedItemIds.size);
       if (selectAllEl) {
-        selectAllEl.checked = items.length > 0 && selectedItemIds.size === items.length;
+        selectAllEl.checked = visibleItems.length > 0 && visibleItems.every(it => selectedItemIds.has(it.id));
       }
     }
 
@@ -687,7 +1097,6 @@
         if (itemsMap[itemId]) myJpy += itemsMap[itemId].priceJpy * qty;
       });
       const myGoodsTwd = Math.round(myJpy * rate);
-      // 預估個人運費（若自己還沒送出訂單，分母加 1 試算）
       const myIsSaved = activeOrders.some(o => o.userUid === currentUser.uid);
       const estDivisor = myIsSaved ? activeCount : (activeCount + 1);
       const myEstShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(totalShipTwd / estDivisor) : 0;
@@ -697,14 +1106,13 @@
       document.getElementById('myFinalTotal').textContent = (myGoodsTwd + myEstShip).toLocaleString();
 
       // 統計全團彙總表 & 個人帳單
-      const aggregate = {}; // { "itemName (opt)": qty }
+      const aggregate = {};
       const isHost = currentGroupData.hostUid === currentUser.uid;
       const orderOnly = isOrderOnlyMode() && !isHost;
 
       document.getElementById('participantCountBadge').textContent =
         `總運費 NT$${totalShipTwd} ÷ ${activeCount} 人 = 每人 NT$${perPersonShipping}`;
 
-      // 若是團員點單連結模式，優先只顯示本人的訂單明細；一般模式顯示全團
       const visibleOrders = orderOnly
         ? activeOrders.filter(ord => ord.userUid === currentUser.uid)
         : activeOrders;
@@ -759,7 +1167,6 @@
           `);
         });
 
-        // 全團彙總仍完整計算所有 activeOrders
         const userGoodsTwd = Math.round(userJpy * rate);
         const userTotalTwd = userGoodsTwd + perPersonShipping;
 
@@ -792,7 +1199,6 @@
         `;
       }).join('');
 
-      // 獨立計算全團彙總（確保即使在過濾顯示時彙總也準確）
       activeOrders.forEach(ord => {
         Object.entries(ord.cart || {}).forEach(([key, qty]) => {
           if (qty <= 0) return;
@@ -817,7 +1223,7 @@
         : '<div class="text-sm text-gray-400 py-2">尚無訂購統計</div>';
     }
 
-    // 呼叫 Vercel API 自動抓取官網網址（整合後端回傳的 options 尺寸/款式）
+    // 呼叫 Vercel API 自動抓取官網網址（整合後端回傳的 options 尺寸/款式，並自動偵測分類）
     window.scrapeOfficialUrl = async () => {
       const url = document.getElementById('scrapeUrlInput').value.trim();
       if (!url) return alert('請輸入櫻坂官網商品網址！');
@@ -841,13 +1247,14 @@
           name: it.name,
           priceJpy: it.priceJpy,
           imageUrl: it.imageUrl,
-          options: it.options || []
+          options: it.options || [],
+          category: detectCategoryFromName(it.name)
         }));
 
         const updatedItems = [...(currentGroupData.items || []), ...newItems];
         await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
 
-        status.textContent = `✅ 成功匯入 ${newItems.length} 項商品！`;
+        status.textContent = `✅ 成功匯入 ${newItems.length} 項商品並自動歸類！`;
         document.getElementById('scrapeUrlInput').value = '';
       } catch (err) {
         status.textContent = `❌ ${err.message}`;
@@ -857,32 +1264,42 @@
       }
     };
 
-    // 手動新增單項商品
+    // 手動新增單項商品（可指定分類，留空則自動偵測歸類）
     window.addManualItem = async () => {
       const name = document.getElementById('manualName').value.trim();
       const priceJpy = parseInt(document.getElementById('manualPrice').value, 10);
       const imageUrl = document.getElementById('manualImage').value.trim();
       const optionsRaw = document.getElementById('manualOptions').value.trim();
+      const categoryRaw = document.getElementById('manualCategory').value.trim();
 
       if (!name || !priceJpy) return alert('請至少填寫「商品名稱」與「日幣價格」！');
 
       const options = optionsRaw ? optionsRaw.split(/[,，、/]/).map(s => s.trim()).filter(Boolean) : [];
+      const category = categoryRaw || detectCategoryFromName(name);
       const newItem = {
         id: 'item_' + Math.random().toString(36).substring(2, 8),
         name,
         priceJpy,
         imageUrl,
-        options
+        options,
+        category
       };
 
+      const categories = getOrderedCategories();
+      const nextOrder = categories.includes(category) ? categories : [...categories, category];
       const updatedItems = [...(currentGroupData.items || []), newItem];
-      await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        items: updatedItems,
+        categoryOrder: nextOrder
+      });
 
       document.getElementById('manualName').value = '';
       document.getElementById('manualPrice').value = '';
       document.getElementById('manualImage').value = '';
       document.getElementById('manualOptions').value = '';
-      alert('✅ 商品已新增！');
+      document.getElementById('manualCategory').value = '';
+      alert(`✅ 商品已新增至「${category}」！`);
     };
 
     window.deleteItem = async (idx) => {
