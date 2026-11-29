@@ -113,10 +113,10 @@
         </div>
       </div>
 
-      <!-- 分頁 2：統計與分帳看板（所有人可見透明對帳） -->
+      <!-- 分頁 2：統計與分帳看板（所有人可見透明對帳，本人可直接調整/刪除自己買的商品） -->
       <div id="tabSummary" class="hidden space-y-5">
         <!-- 下單彙總表（給團主買貨用） -->
-        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
+        <div id="aggregateSection" class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
           <h3 class="font-bold text-gray-800 mb-3">📦 官網下單彙總表（全部品項加總）</h3>
           <div id="aggregateList" class="divide-y divide-gray-100 text-sm"></div>
         </div>
@@ -246,6 +246,15 @@
       return params.get('mode') === 'order';
     }
 
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
     // 匿名登入初始化
     signInAnonymously(auth).catch(err => console.error("Auth Error:", err));
 
@@ -339,7 +348,7 @@
           const data = d.data();
           allOrders.push({ id: d.id, ...data });
           // 同步載入自己已儲存的訂單
-          if (data.userUid === currentUser.uid && Object.keys(myDraftCart).length === 0) {
+          if (data.userUid === currentUser.uid) {
             myDraftCart = { ...(data.cart || {}) };
             renderItems();
           }
@@ -359,26 +368,30 @@
       const totalShipTwd = jpShipTwd + (currentGroupData.intlShippingTwd || 0);
       document.getElementById('displayTotalShipping').textContent = totalShipTwd;
 
-      const tabBar = document.getElementById('groupTabBar');
+      const tabHostBtn = document.getElementById('tabHostBtn');
+      const aggregateSection = document.getElementById('aggregateSection');
       const shipPreviewRow = document.getElementById('shippingPreviewRow');
 
       if (orderOnly) {
-        document.getElementById('roleTag').textContent = '🛍️ 點單專用連結';
-        if (tabBar) tabBar.classList.add('hidden');
+        // 團員點單連結：開放「我要點單」與「我的訂單/分帳明細」，隱藏團主管理與全團彙總表
+        document.getElementById('roleTag').textContent = '🌸 團員點單';
+        document.getElementById('tabSummaryBtn').textContent = '🧾 我的訂單明細';
+        if (tabHostBtn) tabHostBtn.classList.add('hidden');
+        if (aggregateSection) aggregateSection.classList.add('hidden');
         if (shipPreviewRow) shipPreviewRow.classList.add('hidden');
-        switchTab('order');
       } else {
-        if (tabBar) tabBar.classList.remove('hidden');
+        document.getElementById('tabSummaryBtn').textContent = '📊 統計與分帳';
+        if (aggregateSection) aggregateSection.classList.remove('hidden');
         if (shipPreviewRow) shipPreviewRow.classList.remove('hidden');
         if (isHost) {
           document.getElementById('roleTag').textContent = '👑 你是團主';
-          document.getElementById('tabHostBtn').classList.remove('hidden');
+          if (tabHostBtn) tabHostBtn.classList.remove('hidden');
           document.getElementById('editRate').value = currentGroupData.exchangeRate;
           document.getElementById('editJpShipping').value = currentGroupData.jpShippingJpy || 0;
           document.getElementById('editIntlShipping').value = currentGroupData.intlShippingTwd || 0;
         } else {
           document.getElementById('roleTag').textContent = '🌸 團員';
-          document.getElementById('tabHostBtn').classList.add('hidden');
+          if (tabHostBtn) tabHostBtn.classList.add('hidden');
         }
       }
     }
@@ -404,11 +417,11 @@
           const qty = myDraftCart[key] || 0;
           return `
             <div class="flex justify-between items-center bg-gray-50 px-3 py-1.5 rounded-lg mt-1.5">
-              <span class="text-xs font-medium text-gray-700">${opt}</span>
+              <span class="text-xs font-medium text-gray-700">${escapeHtml(opt)}</span>
               <div class="flex items-center gap-2">
-                <button onclick="updateQty('${item.id}', '${opt}', -1)" class="w-6 h-6 rounded-full bg-white border border-gray-300 text-gray-600 font-bold hover:bg-gray-100">-</button>
+                <button onclick="updateQty('${item.id}', '${escapeHtml(opt)}', -1)" class="w-6 h-6 rounded-full bg-white border border-gray-300 text-gray-600 font-bold hover:bg-gray-100">-</button>
                 <span class="text-sm font-bold w-5 text-center">${qty}</span>
-                <button onclick="updateQty('${item.id}', '${opt}', 1)" class="w-6 h-6 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600">+</button>
+                <button onclick="updateQty('${item.id}', '${escapeHtml(opt)}', 1)" class="w-6 h-6 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600">+</button>
               </div>
             </div>
           `;
@@ -417,10 +430,10 @@
         return `
           <div class="bg-white rounded-2xl shadow-sm border border-pink-100 overflow-hidden flex flex-col justify-between">
             <div>
-              ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.name}" class="w-full h-44 object-contain bg-gray-50 p-2" onerror="this.style.display='none'" />` : ''}
+              ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.name)}" class="w-full h-44 object-contain bg-gray-50 p-2" onerror="this.style.display='none'" />` : ''}
               <div class="p-4">
                 <div class="flex justify-between items-start gap-2">
-                  <h4 class="font-bold text-gray-800 text-sm leading-snug">${item.name}</h4>
+                  <h4 class="font-bold text-gray-800 text-sm leading-snug">${escapeHtml(item.name)}</h4>
                   ${showHostActions ? `
                     <div class="flex gap-2 shrink-0">
                       <button onclick="setItemSizes(${idx})" class="text-xs text-pink-600 hover:underline">改尺寸</button>
@@ -464,10 +477,10 @@
           <div class="flex items-center justify-between gap-3 border border-gray-100 rounded-xl p-3 hover:bg-pink-50/40">
             <div class="flex items-center gap-3 min-w-0">
               <input type="checkbox" ${checked} onchange="toggleSelectItem('${item.id}', this.checked)" class="w-4 h-4 accent-pink-600 rounded shrink-0" />
-              ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.name}" class="w-12 h-12 object-cover rounded-lg border shrink-0" onerror="this.style.display='none'" />` : ''}
+              ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.name)}" class="w-12 h-12 object-cover rounded-lg border shrink-0" onerror="this.style.display='none'" />` : ''}
               <div class="min-w-0">
-                <div class="font-bold text-sm text-gray-800 truncate">${item.name}</div>
-                <div class="text-xs text-gray-500">¥${Number(item.priceJpy || 0).toLocaleString()}・<span class="text-pink-600">${sizeText}</span></div>
+                <div class="font-bold text-sm text-gray-800 truncate">${escapeHtml(item.name)}</div>
+                <div class="text-xs text-gray-500">¥${Number(item.priceJpy || 0).toLocaleString()}・<span class="text-pink-600">${escapeHtml(sizeText)}</span></div>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -585,6 +598,51 @@
       recalculateAll();
     };
 
+    // 在分帳明細頁面直接調整或刪除「自己的」已訂購品項，並即時同步回 Firebase
+    window.adjustSavedOrderItem = async (orderId, cartKey, delta) => {
+      const targetOrder = allOrders.find(o => o.id === orderId);
+      if (!targetOrder || targetOrder.userUid !== currentUser.uid) {
+        return alert('只能調整自己的訂單項目喔！');
+      }
+
+      const nextCart = { ...(targetOrder.cart || {}) };
+      const currentQty = nextCart[cartKey] || 0;
+      const nextQty = currentQty + delta;
+
+      if (nextQty <= 0) {
+        delete nextCart[cartKey];
+      } else {
+        nextCart[cartKey] = nextQty;
+      }
+
+      myDraftCart = { ...nextCart };
+      renderItems();
+
+      await updateDoc(doc(db, 'orders', orderId), {
+        cart: nextCart,
+        updatedAt: Date.now()
+      });
+    };
+
+    window.removeSavedOrderItem = async (orderId, cartKey) => {
+      const targetOrder = allOrders.find(o => o.id === orderId);
+      if (!targetOrder || targetOrder.userUid !== currentUser.uid) {
+        return alert('只能刪除自己的訂單項目喔！');
+      }
+      if (!confirm('確定要從你的訂單中移除這項商品嗎？')) return;
+
+      const nextCart = { ...(targetOrder.cart || {}) };
+      delete nextCart[cartKey];
+
+      myDraftCart = { ...nextCart };
+      renderItems();
+
+      await updateDoc(doc(db, 'orders', orderId), {
+        cart: nextCart,
+        updatedAt: Date.now()
+      });
+    };
+
     // 送出個人訂單至 Firebase
     window.submitMyOrder = async () => {
       const nick = document.getElementById('memberNickname').value.trim();
@@ -603,7 +661,7 @@
       alert('✅ 你的訂單已儲存並同步給團主！');
     };
 
-    // 計算個人金額、全團彙總、以及運費均分
+    // 計算個人金額、全團彙總、以及運費均分（明細改為條列式，且本人可直接調整/刪除）
     function recalculateAll() {
       if (!currentGroupData) return;
       const itemsMap = {};
@@ -641,13 +699,20 @@
       // 統計全團彙總表 & 個人帳單
       const aggregate = {}; // { "itemName (opt)": qty }
       const isHost = currentGroupData.hostUid === currentUser.uid;
+      const orderOnly = isOrderOnlyMode() && !isHost;
 
       document.getElementById('participantCountBadge').textContent =
         `總運費 NT$${totalShipTwd} ÷ ${activeCount} 人 = 每人 NT$${perPersonShipping}`;
 
-      const billsHtml = activeOrders.map(ord => {
+      // 若是團員點單連結模式，優先只顯示本人的訂單明細；一般模式顯示全團
+      const visibleOrders = orderOnly
+        ? activeOrders.filter(ord => ord.userUid === currentUser.uid)
+        : activeOrders;
+
+      const billsHtml = visibleOrders.map(ord => {
         let userJpy = 0;
-        const details = [];
+        const isMe = ord.userUid === currentUser.uid;
+        const itemRows = [];
 
         Object.entries(ord.cart || {}).forEach(([key, qty]) => {
           if (qty <= 0) return;
@@ -656,26 +721,68 @@
           if (!item) return;
 
           userJpy += item.priceJpy * qty;
-          const label = opt === '單一款式' ? item.name : `${item.name} [${opt}]`;
-          details.push(`${label} x${qty}`);
-          aggregate[label] = (aggregate[label] || 0) + qty;
+          const unitTwd = Math.round(item.priceJpy * rate);
+          const subTwd = unitTwd * qty;
+          const optBadge = opt && opt !== '單一款式'
+            ? `<span class="inline-block bg-pink-100 text-pink-700 text-[11px] font-semibold px-1.5 py-0.5 rounded ml-1">${escapeHtml(opt)}</span>`
+            : '';
+
+          const safeKey = escapeHtml(key);
+
+          itemRows.push(`
+            <li class="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-start gap-2 min-w-0 flex-1">
+                <span class="text-pink-500 font-bold mt-0.5">•</span>
+                <div class="min-w-0">
+                  <span class="text-gray-800 font-medium break-words">${escapeHtml(item.name)}</span>
+                  ${optBadge}
+                  <span class="text-gray-400 ml-1">(NT$${unitTwd.toLocaleString()}/件)</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0 ml-auto">
+                ${isMe ? `
+                  <div class="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-1.5 py-0.5">
+                    <button onclick="adjustSavedOrderItem('${ord.id}', '${safeKey}', -1)" title="減少數量" class="w-5 h-5 rounded hover:bg-gray-100 text-gray-600 font-bold">-</button>
+                    <span class="font-bold text-gray-800 px-1">x${qty}</span>
+                    <button onclick="adjustSavedOrderItem('${ord.id}', '${safeKey}', 1)" title="增加數量" class="w-5 h-5 rounded hover:bg-pink-50 text-pink-600 font-bold">+</button>
+                  </div>
+                  <button onclick="removeSavedOrderItem('${ord.id}', '${safeKey}')" title="刪除此商品" class="text-red-400 hover:text-red-600 hover:bg-red-50 px-1.5 py-1 rounded text-[11px] font-medium">
+                    刪除
+                  </button>
+                ` : `
+                  <span class="font-bold text-gray-700 bg-white border border-gray-200 px-2 py-0.5 rounded-md">x${qty}</span>
+                `}
+                <span class="text-gray-500 w-16 text-right">NT$${subTwd.toLocaleString()}</span>
+              </div>
+            </li>
+          `);
         });
 
+        // 全團彙總仍完整計算所有 activeOrders
         const userGoodsTwd = Math.round(userJpy * rate);
         const userTotalTwd = userGoodsTwd + perPersonShipping;
 
         return `
-          <div class="p-3.5 rounded-xl border ${ord.isPaid ? 'bg-green-50/60 border-green-200' : 'bg-gray-50 border-gray-200'}">
-            <div class="flex justify-between items-center">
-              <div class="font-bold text-gray-800">${ord.userName} ${ord.isPaid ? '<span class="text-xs text-green-600 ml-1">✔ 已付款</span>' : ''}</div>
+          <div class="p-4 rounded-xl border ${ord.isPaid ? 'bg-green-50/60 border-green-200' : (isMe ? 'bg-pink-50/30 border-pink-200' : 'bg-gray-50 border-gray-200')}">
+            <div class="flex justify-between items-center pb-2.5 border-b border-gray-200/80">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-base text-gray-900">${escapeHtml(ord.userName)}</span>
+                ${isMe ? '<span class="text-[11px] bg-pink-600 text-white px-2 py-0.5 rounded-full font-medium">我的訂單（可調整）</span>' : ''}
+                ${ord.isPaid ? '<span class="text-xs text-green-600 font-semibold">✔ 已付款</span>' : ''}
+              </div>
               <div class="text-right">
                 <span class="text-base font-bold text-pink-600">NT$ ${userTotalTwd.toLocaleString()}</span>
-                <div class="text-[11px] text-gray-500">商品 $${userGoodsTwd} + 運費 $${perPersonShipping}</div>
+                <div class="text-[11px] text-gray-500">商品 $${userGoodsTwd.toLocaleString()} + 運費 $${perPersonShipping.toLocaleString()}</div>
               </div>
             </div>
-            <div class="text-xs text-gray-600 mt-1.5 leading-relaxed">${details.join('、')}</div>
+
+            <ul class="divide-y divide-gray-200/60 mt-1">
+              ${itemRows.join('')}
+            </ul>
+
             ${isHost ? `
-              <div class="mt-2 pt-2 border-t border-gray-200/70 flex justify-end">
+              <div class="mt-2.5 pt-2.5 border-t border-gray-200/70 flex justify-end">
                 <button onclick="togglePaid('${ord.id}', ${!ord.isPaid})" class="text-xs px-3 py-1 rounded-lg font-medium ${ord.isPaid ? 'bg-gray-200 text-gray-700' : 'bg-green-600 text-white'}">
                   ${ord.isPaid ? '取消已付款' : '標記為已收款'}
                 </button>
@@ -685,13 +792,25 @@
         `;
       }).join('');
 
-      document.getElementById('memberBillsList').innerHTML = billsHtml || '<div class="text-sm text-gray-400">尚無團員送出訂單</div>';
+      // 獨立計算全團彙總（確保即使在過濾顯示時彙總也準確）
+      activeOrders.forEach(ord => {
+        Object.entries(ord.cart || {}).forEach(([key, qty]) => {
+          if (qty <= 0) return;
+          const [itemId, opt] = key.split('__');
+          const item = itemsMap[itemId];
+          if (!item) return;
+          const label = opt === '單一款式' ? item.name : `${item.name} [${opt}]`;
+          aggregate[label] = (aggregate[label] || 0) + qty;
+        });
+      });
+
+      document.getElementById('memberBillsList').innerHTML = billsHtml || '<div class="text-sm text-gray-400">尚無訂購紀錄，請先至「🛍️ 我要點單」選擇商品並儲存訂單</div>';
 
       const aggEntries = Object.entries(aggregate);
       document.getElementById('aggregateList').innerHTML = aggEntries.length > 0
         ? aggEntries.map(([label, qty]) => `
             <div class="py-2 flex justify-between items-center">
-              <span class="text-gray-700">${label}</span>
+              <span class="text-gray-700">${escapeHtml(label)}</span>
               <span class="font-bold text-pink-600 bg-pink-50 px-2.5 py-0.5 rounded-lg">x ${qty}</span>
             </div>
           `).join('')
