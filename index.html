@@ -47,6 +47,10 @@
               <input id="newExchangeRate" type="number" step="0.001" value="0.215" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
             </div>
           </div>
+          <label class="flex items-center gap-2.5 bg-pink-50/70 border border-pink-100 rounded-xl px-3.5 py-2.5 cursor-pointer text-xs sm:text-sm text-gray-700">
+            <input id="newAllowMemberViewOrders" type="checkbox" checked class="w-4 h-4 accent-pink-600 rounded shrink-0" />
+            <span>允許團員在分帳看板查看彼此的訂單明細與全團下單彙總（取消勾選則團員僅能看到自己的訂單）</span>
+          </label>
           <button onclick="createGroup()" class="w-full sakura-gradient text-white font-bold py-3 rounded-xl shadow hover:opacity-95 transition mt-2">
             建立團購並取得分享連結
           </button>
@@ -99,7 +103,10 @@
       <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
         <div class="flex flex-wrap justify-between items-start gap-3">
           <div>
-            <span id="roleTag" class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 mb-1">團員</span>
+            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+              <span id="roleTag" class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700">團員</span>
+              <span id="privacyStatusBadge" class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">👀 公開彼此訂單</span>
+            </div>
             <h1 id="displayGroupTitle" class="text-xl font-bold text-gray-900">載入中...</h1>
             <p class="text-xs text-gray-500 mt-1">
               目前匯率：<span id="displayRate" class="font-semibold text-pink-600">0.215</span>
@@ -178,15 +185,34 @@
         <!-- 個人分帳明細表 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <h3 class="font-bold text-gray-800">💰 團員應付金額與兩階段付款</h3>
+            <div>
+              <h3 id="billsSectionTitle" class="font-bold text-gray-800">💰 團員應付金額與兩階段付款</h3>
+              <p id="privateOrderNotice" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 mt-1.5">
+                🔒 團主已開啟「隱藏團員彼此訂單」設定，目前僅顯示你個人的訂購與分攤明細。
+              </p>
+            </div>
             <span id="participantCountBadge" class="text-xs bg-pink-100 text-pink-700 px-2.5 py-1 rounded-full font-medium">共 0 人分攤運費</span>
           </div>
           <div id="memberBillsList" class="space-y-3"></div>
         </div>
       </div>
 
-      <!-- 分頁 3：團主管理後台（結團控制 + 自動抓網址 + 分類管理 + 商品清單管理 + 運費設定） -->
+      <!-- 分頁 3：團主管理後台（隱私設定 + 結團控制 + 自動抓網址 + 分類管理 + 商品清單管理 + 運費設定） -->
       <div id="tabHost" class="hidden space-y-5">
+
+        <!-- 團員訂單隱私權限設定 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="font-bold text-gray-800">👀 團員訂單可見度設定</h3>
+              <p class="text-xs text-gray-500 mt-0.5">控制團員進入分帳頁面時，是否能看到其他團員的訂單與全團下單彙總（團主不受限制，隨時可看全團）。</p>
+            </div>
+            <label class="inline-flex items-center gap-2.5 cursor-pointer bg-pink-50 border border-pink-200 px-3.5 py-2 rounded-xl select-none">
+              <input id="toggleAllowMemberViewOrders" type="checkbox" onchange="updateMemberOrderVisibility(this.checked)" class="w-4 h-4 accent-pink-600 rounded" />
+              <span id="visibilityToggleLabel" class="text-xs sm:text-sm font-bold text-pink-700">允許團員看到彼此訂單</span>
+            </label>
+          </div>
+        </div>
 
         <!-- 團務收款進度與結團控制 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
@@ -410,9 +436,23 @@
       return (item.category && String(item.category).trim()) ? String(item.category).trim() : detectCategoryFromName(item.name);
     }
 
+    // 判斷團員是否允許查看彼此的訂單（預設 true；舊團購若未設定此欄位則視為 true）
+    function canMembersSeeEachOtherOrders(groupData) {
+      if (!groupData) return true;
+      return groupData.allowMemberViewOrders !== false;
+    }
+
     function isOrderOnlyMode() {
       const params = new URLSearchParams(window.location.search);
       return params.get('mode') === 'order';
+    }
+
+    // 非團主時，若網址帶 ?mode=order 或團主設定隱藏彼此訂單，則僅顯示個人訂單
+    function shouldRestrictToOwnOrder(groupData, userUid) {
+      if (!groupData || !userUid) return false;
+      const isHost = groupData.hostUid === userUid;
+      if (isHost) return false;
+      return isOrderOnlyMode() || !canMembersSeeEachOtherOrders(groupData);
     }
 
     function isGroupEnded(groupData) {
@@ -577,7 +617,6 @@
         const itemsMap = {};
         (grp.items || []).forEach(it => { itemsMap[it.id] = it; });
 
-        // 計算全團已收款/待收款總金額（台幣）
         let totalGoodsAndJpShipTwd = 0;
         let collectedGoodsAndJpShipTwd = 0;
         let totalIntlShipTwd = 0;
@@ -603,6 +642,11 @@
           if (flags.intlShippingPaid) collectedIntlShipTwd += perIntlShip;
         });
 
+        const allowView = canMembersSeeEachOtherOrders(grp);
+        const privacyTag = allowView
+          ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-100">👀 公開彼此訂單</span>`
+          : `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200">🙈 隱藏彼此訂單</span>`;
+
         const statusBadge = st.isEnded
           ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">🔒 已結團</span>`
           : (st.canClose
@@ -616,6 +660,7 @@
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="font-bold text-base text-gray-900">${escapeHtml(grp.title)}</span>
                   ${statusBadge}
+                  ${privacyTag}
                 </div>
                 <div class="text-xs text-gray-500 mt-1">
                   跟團人數：<strong class="text-gray-800">${st.totalParticipants} 人</strong>
@@ -652,6 +697,16 @@
       const newUrl = `${window.location.origin}${window.location.pathname}?group=${groupId}`;
       window.history.pushState({}, '', newUrl);
       enterGroup(groupId);
+    };
+
+    // 切換團員間是否可看到彼此訂單
+    window.updateMemberOrderVisibility = async (allowView) => {
+      if (!currentGroupId || !currentGroupData || currentGroupData.hostUid !== currentUser.uid) {
+        return alert('只有團主可以修改此設定喔！');
+      }
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        allowMemberViewOrders: Boolean(allowView)
+      });
     };
 
     // 結束團購（需全團已付清商品+日內運與國際運費）
@@ -695,6 +750,7 @@
       const title = document.getElementById('newGroupTitle').value.trim();
       const nick = document.getElementById('hostNickname').value.trim() || '團主';
       const rate = parseFloat(document.getElementById('newExchangeRate').value) || 0.215;
+      const allowMemberViewOrders = document.getElementById('newAllowMemberViewOrders').checked;
 
       if (!title) return alert('請輸入團購名稱！');
       localStorage.setItem('sakura_nick', nick);
@@ -708,6 +764,7 @@
         intlShippingTwd: 0,
         items: [],
         categoryOrder: [],
+        allowMemberViewOrders,
         status: 'active',
         createdAt: Date.now()
       });
@@ -790,8 +847,9 @@
     }
 
     function renderGroupHeader() {
-      const isHost = currentGroupData.hostUid === currentUser.uid;
-      const orderOnly = isOrderOnlyMode() && !isHost;
+      const isHost = currentGroupData.hostUid === currentUser?.uid;
+      const allowView = canMembersSeeEachOtherOrders(currentGroupData);
+      const restrictOwnOnly = shouldRestrictToOwnOrder(currentGroupData, currentUser?.uid);
       const ended = isGroupEnded(currentGroupData);
 
       document.getElementById('displayGroupTitle').textContent = currentGroupData.title;
@@ -801,6 +859,26 @@
       const intlShipTwd = currentGroupData.intlShippingTwd || 0;
       document.getElementById('displayFirstStageShipping').textContent = jpShipTwd;
       document.getElementById('displayIntlShipping').textContent = intlShipTwd;
+
+      // 頂部隱私狀態標籤
+      const privacyBadge = document.getElementById('privacyStatusBadge');
+      if (privacyBadge) {
+        if (allowView) {
+          privacyBadge.textContent = '👀 公開彼此訂單';
+          privacyBadge.className = 'inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-100';
+        } else {
+          privacyBadge.textContent = '🙈 隱藏彼此訂單';
+          privacyBadge.className = 'inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200';
+        }
+      }
+
+      // 團主後台隱私開關同步
+      const toggleCheckbox = document.getElementById('toggleAllowMemberViewOrders');
+      const toggleLabel = document.getElementById('visibilityToggleLabel');
+      if (toggleCheckbox && toggleLabel) {
+        toggleCheckbox.checked = allowView;
+        toggleLabel.textContent = allowView ? '允許團員看到彼此訂單' : '已隱藏團員彼此訂單（僅見自己）';
+      }
 
       const endedBanner = document.getElementById('endedGroupBanner');
       const reopenBtn = document.getElementById('reopenGroupBtn');
@@ -821,18 +899,24 @@
 
       const tabHostBtn = document.getElementById('tabHostBtn');
       const aggregateSection = document.getElementById('aggregateSection');
-      const shipPreviewRow = document.getElementById('shippingPreviewRow');
+      const billsSectionTitle = document.getElementById('billsSectionTitle');
+      const privateNotice = document.getElementById('privateOrderNotice');
 
-      if (orderOnly) {
-        document.getElementById('roleTag').textContent = '🌸 團員點單';
-        document.getElementById('tabSummaryBtn').textContent = '🧾 我的訂單明細';
+      if (restrictOwnOnly) {
+        document.getElementById('roleTag').textContent = '🌸 團員';
+        document.getElementById('tabSummaryBtn').textContent = '🧾 我的訂單與分帳';
+        if (billsSectionTitle) billsSectionTitle.textContent = '💰 我的應付金額與付款狀態';
         if (tabHostBtn) tabHostBtn.classList.add('hidden');
         if (aggregateSection) aggregateSection.classList.add('hidden');
-        if (shipPreviewRow) shipPreviewRow.classList.add('hidden');
+        if (privateNotice) {
+          privateNotice.classList.toggle('hidden', allowView);
+        }
       } else {
         document.getElementById('tabSummaryBtn').textContent = '📊 統計與分帳';
+        if (billsSectionTitle) billsSectionTitle.textContent = '💰 團員應付金額與兩階段付款';
         if (aggregateSection) aggregateSection.classList.remove('hidden');
-        if (shipPreviewRow) shipPreviewRow.classList.remove('hidden');
+        if (privateNotice) privateNotice.classList.add('hidden');
+
         if (isHost) {
           document.getElementById('roleTag').textContent = '👑 你是團主';
           if (tabHostBtn) tabHostBtn.classList.remove('hidden');
@@ -1113,8 +1197,7 @@
 
       const categories = getOrderedCategories();
       const currentCat = getItemCategory(target);
-      const hint = categories.length > 0 ? `
-現有頁籤：${categories.join('、')}` : '';
+      const hint = categories.length > 0 ? `\n現有頁籤：${categories.join('、')}` : '';
       const input = prompt(
         `設定「${target.name}」所屬的分類頁籤（可直接輸入新頁籤名稱）：${hint}`,
         currentCat
@@ -1136,8 +1219,7 @@
         return alert('請先勾選要調整分類的商品！');
       }
       const categories = getOrderedCategories();
-      const hint = categories.length > 0 ? `
-現有頁籤：${categories.join('、')}` : '';
+      const hint = categories.length > 0 ? `\n現有頁籤：${categories.join('、')}` : '';
       const input = prompt(
         `將已勾選的 ${selectedItemIds.size} 項商品移至哪個分類頁籤？（可輸入現有或全新名稱）：${hint}`,
         categories[0] || '生寫真'
@@ -1277,8 +1359,7 @@
 
       const currentText = (target.options || []).join(', ');
       const input = prompt(
-        `設定「${target.name}」的衣服尺寸或款式（以逗號分隔；留空則清除尺寸）：
-常用範例：S, M, L, XL, XXL`,
+        `設定「${target.name}」的衣服尺寸或款式（以逗號分隔；留空則清除尺寸）：\n常用範例：S, M, L, XL, XXL`,
         currentText || 'S, M, L, XL, XXL'
       );
       if (input === null) return;
@@ -1490,13 +1571,13 @@
       // 統計全團彙總表 & 個人兩階段帳單
       const aggregate = {};
       const isHost = currentGroupData.hostUid === currentUser.uid;
-      const orderOnly = isOrderOnlyMode() && !isHost;
+      const restrictOwnOnly = shouldRestrictToOwnOrder(currentGroupData, currentUser.uid);
       const ended = settlement.isEnded;
 
       document.getElementById('participantCountBadge').textContent =
         `日內運 NT$${jpShipTwd} (每人 $${perPersonFirstShip}) ｜ 國際運 NT$${intlShipTwd} (每人 $${perPersonIntlShip})`;
 
-      const visibleOrders = orderOnly
+      const visibleOrders = restrictOwnOnly
         ? activeOrders.filter(ord => ord.userUid === currentUser.uid)
         : activeOrders;
 
@@ -1748,7 +1829,11 @@
       if (currentGroupId) {
         urlObj.searchParams.set('group', currentGroupId);
       }
-      urlObj.searchParams.set('mode', 'order');
+      if (canMembersSeeEachOtherOrders(currentGroupData)) {
+        urlObj.searchParams.delete('mode');
+      } else {
+        urlObj.searchParams.set('mode', 'order');
+      }
       navigator.clipboard.writeText(urlObj.toString());
       alert('📋 已複製團員點單連結，快貼給朋友吧！');
     };
