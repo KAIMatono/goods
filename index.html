@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_content_v7 = """<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
@@ -8,7 +8,6 @@
   <style>
     body { background-color: #fdf8fa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .sakura-gradient { background: linear-gradient(135deg, #f3a6c0 0%, #d87a9e 100%); }
-    /* 隱藏分類橫向捲軸但保留滑動 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
@@ -29,7 +28,7 @@
 
   <main class="max-w-4xl mx-auto px-4 mt-6">
 
-    <!-- 畫面 A：首頁（開新團 或 輸入代碼加入） -->
+    <!-- 畫面 A：首頁（開新團、團主進行中團購追蹤、輸入代碼加入） -->
     <section id="homeView" class="space-y-6">
       <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-6">
         <h2 class="text-lg font-bold text-pink-700 mb-4">✨ 開設新團購</h2>
@@ -54,6 +53,23 @@
         </div>
       </div>
 
+      <!-- 團主進行中團購追蹤面板 -->
+      <div id="hostActiveGroupsPanel" class="hidden bg-white rounded-2xl shadow-sm border border-pink-100 p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-gray-800">👑 團主進行中團購追蹤</h2>
+            <p class="text-xs text-gray-500 mt-0.5">追蹤各團收款進度；等全團兩階段款項皆已收齊後，即可結團封存。</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl text-xs">
+            <button id="filterActiveGroupsBtn" onclick="setHostGroupFilter('active')" class="px-3 py-1 rounded-lg font-bold bg-pink-600 text-white">進行中</button>
+            <button id="filterEndedGroupsBtn" onclick="setHostGroupFilter('ended')" class="px-3 py-1 rounded-lg font-bold text-gray-600 hover:bg-gray-200">已結團</button>
+          </div>
+        </div>
+        <div id="hostGroupsList" class="space-y-3">
+          <div class="text-xs text-gray-400 py-4 text-center">載入團購清單中...</div>
+        </div>
+      </div>
+
       <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-6">
         <h2 class="text-lg font-bold text-gray-700 mb-3">🔗 加入現有團購</h2>
         <div class="flex gap-2">
@@ -67,6 +83,17 @@
 
     <!-- 畫面 B：團購主畫面 -->
     <section id="groupView" class="hidden space-y-5">
+
+      <!-- 已結團提示橫幅 -->
+      <div id="endedGroupBanner" class="hidden bg-gray-800 text-white rounded-2xl px-5 py-3.5 flex flex-wrap justify-between items-center gap-3 shadow-sm">
+        <div class="text-xs sm:text-sm">
+          <span class="font-bold bg-white/15 px-2.5 py-0.5 rounded-full mr-2">🔒 已結團</span>
+          此團購已由團主完成結團，目前為唯讀對帳檢視模式。
+        </div>
+        <button id="reopenGroupBtn" onclick="reopenCurrentGroup()" class="hidden text-xs bg-white/15 hover:bg-white/25 text-white px-3 py-1 rounded-lg font-bold">
+          重新開啟此團
+        </button>
+      </div>
       
       <!-- 團購資訊卡片 -->
       <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
@@ -74,11 +101,20 @@
           <div>
             <span id="roleTag" class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 mb-1">團員</span>
             <h1 id="displayGroupTitle" class="text-xl font-bold text-gray-900">載入中...</h1>
-            <p class="text-xs text-gray-500 mt-1">目前匯率：<span id="displayRate" class="font-semibold text-pink-600">0.215</span> ｜ 總運費：<span id="displayTotalShipping" class="font-semibold text-pink-600">0</span> 元（依訂購人數均分）</p>
+            <p class="text-xs text-gray-500 mt-1">
+              目前匯率：<span id="displayRate" class="font-semibold text-pink-600">0.215</span>
+              ｜ 商品+日本國內運：<span id="displayFirstStageShipping" class="font-semibold text-pink-600">0</span> 元
+              ｜ 國際運費：<span id="displayIntlShipping" class="font-semibold text-pink-600">0</span> 元（皆依訂購人數均分）
+            </p>
           </div>
-          <button onclick="copyShareLink()" class="bg-pink-50 text-pink-700 border border-pink-200 px-3.5 py-2 rounded-xl text-sm font-medium hover:bg-pink-100 transition">
-            📋 複製點單連結
-          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="goHome()" class="bg-gray-100 text-gray-700 border border-gray-200 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium hover:bg-gray-200 transition">
+              🏠 團購總覽
+            </button>
+            <button onclick="copyShareLink()" class="bg-pink-50 text-pink-700 border border-pink-200 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium hover:bg-pink-100 transition">
+              📋 複製點單連結
+            </button>
+          </div>
         </div>
 
         <!-- 暱稱設定列 -->
@@ -115,19 +151,23 @@
 
         <!-- 個人即時結算條 -->
         <div class="bg-white rounded-2xl shadow-md border border-pink-200 p-5 sticky bottom-4 z-20">
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between items-center gap-3">
             <div>
-              <div class="text-xs text-gray-500">我的商品小計：<span id="myJpyTotal" class="font-bold text-gray-800">¥0</span> (約 NT$<span id="myTwdGoods">0</span>)</div>
-              <div id="shippingPreviewRow" class="text-sm font-bold text-pink-600 mt-0.5">含預估均分運費總計：NT$ <span id="myFinalTotal" class="text-xl">0</span></div>
+              <div class="text-xs text-gray-500">
+                商品+日內運預估：<span id="myFirstStagePreview" class="font-bold text-gray-800">NT$0</span>
+                <span class="text-gray-400 mx-1">|</span>
+                國際運預估：<span id="myIntlShippingPreview" class="font-bold text-amber-600">NT$0</span>
+              </div>
+              <div id="shippingPreviewRow" class="text-sm font-bold text-pink-600 mt-0.5">合計預估總金額：NT$ <span id="myFinalTotal" class="text-xl">0</span> <span class="text-xs font-normal text-gray-400">(日幣小計 ¥<span id="myJpyTotal">0</span>)</span></div>
             </div>
-            <button onclick="submitMyOrder()" class="sakura-gradient text-white font-bold px-6 py-3 rounded-xl shadow hover:opacity-95 transition">
+            <button id="submitOrderBtn" onclick="submitMyOrder()" class="sakura-gradient text-white font-bold px-6 py-3 rounded-xl shadow hover:opacity-95 transition shrink-0">
               儲存我的訂單
             </button>
           </div>
         </div>
       </div>
 
-      <!-- 分頁 2：統計與分帳看板（所有人可見透明對帳，本人可直接調整/刪除自己買的商品） -->
+      <!-- 分頁 2：統計與分帳看板（兩階段付款按鈕：商品+日本國內運 / 國際運費） -->
       <div id="tabSummary" class="hidden space-y-5">
         <!-- 下單彙總表（給團主買貨用） -->
         <div id="aggregateSection" class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
@@ -137,16 +177,32 @@
 
         <!-- 個人分帳明細表 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
-          <div class="flex justify-between items-center mb-3">
-            <h3 class="font-bold text-gray-800">💰 團員應付金額與運費分攤</h3>
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <h3 class="font-bold text-gray-800">💰 團員應付金額與兩階段付款</h3>
             <span id="participantCountBadge" class="text-xs bg-pink-100 text-pink-700 px-2.5 py-1 rounded-full font-medium">共 0 人分攤運費</span>
           </div>
           <div id="memberBillsList" class="space-y-3"></div>
         </div>
       </div>
 
-      <!-- 分頁 3：團主管理後台（自動抓網址 + 分類管理 + 商品清單管理 + 運費設定） -->
+      <!-- 分頁 3：團主管理後台（結團控制 + 自動抓網址 + 分類管理 + 商品清單管理 + 運費設定） -->
       <div id="tabHost" class="hidden space-y-5">
+
+        <!-- 團務收款進度與結團控制 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="font-bold text-gray-800">🏁 團務收款狀態與結團</h3>
+              <p id="settlementStatusHint" class="text-xs text-gray-500 mt-0.5">需等全團每位有跟團成員皆完成「商品+日內運」與「國際運費」付款後，方可結束此團。</p>
+            </div>
+            <button id="closeGroupBtn" onclick="closeCurrentGroup()" class="bg-pink-600 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow hover:bg-pink-700 disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none transition">
+              結束這個團
+            </button>
+          </div>
+          <div id="hostSettlementSummaryBar" class="bg-pink-50/70 border border-pink-100 rounded-xl px-4 py-2.5 text-xs text-gray-700 flex flex-wrap gap-4">
+            <span>載入收款進度中...</span>
+          </div>
+        </div>
         
         <!-- 自動抓取官網商品 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
@@ -231,18 +287,18 @@
 
         <!-- 運費與匯率設定 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
-          <h3 class="font-bold text-gray-800">🚚 匯率與運費分攤設定</h3>
+          <h3 class="font-bold text-gray-800">🚚 匯率與兩階段運費設定</h3>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs text-gray-500 mb-1">日幣匯率</label>
               <input id="editRate" type="number" step="0.001" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-xs text-gray-500 mb-1">日本境內運費（日幣）</label>
+              <label class="block text-xs text-gray-500 mb-1">日本境內運費（日幣・歸入第一階段）</label>
               <input id="editJpShipping" type="number" placeholder="例如：880" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-xs text-gray-500 mb-1">國際運費/集運（台幣）</label>
+              <label class="block text-xs text-gray-500 mb-1">國際運費/集運（台幣・第二階段到貨後填）</label>
               <input id="editIntlShipping" type="number" placeholder="到貨後填入台幣金額" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
             </div>
           </div>
@@ -284,6 +340,14 @@
     let selectedItemIds = new Set();
     let activeOrderCategory = '__ALL__';
 
+    let hostGroups = [];
+    let hostOrdersByGroup = {}; // { groupId: [orderDocs] }
+    let hostGroupFilter = 'active'; // 'active' | 'ended'
+    let unsubscribeGroupDoc = null;
+    let unsubscribeGroupOrders = null;
+    let unsubscribeHostGroups = null;
+    let unsubscribeHostOrdersMap = {};
+
     // 櫻坂46 周邊自動偵測分類規則（依序比對商品名稱）
     const CATEGORY_RULES = [
       { label: '生寫真', keywords: ['生写真', '生寫', 'フォトセット', 'ランダム写真'] },
@@ -305,7 +369,6 @@
       return DEFAULT_CATEGORY;
     }
 
-    // 取得目前所有分類清單（合併自訂頁籤順序 + 商品實際分類，確保不漏任何商品）
     function getOrderedCategories() {
       const items = currentGroupData?.items || [];
       const savedOrder = Array.isArray(currentGroupData?.categoryOrder) ? currentGroupData.categoryOrder : [];
@@ -314,7 +377,6 @@
       const result = [];
       const seen = new Set();
 
-      // 1. 先照團主設定的頁籤順序加入
       for (const cat of savedOrder) {
         const clean = String(cat || '').trim();
         if (clean && !seen.has(clean)) {
@@ -323,7 +385,6 @@
         }
       }
 
-      // 2. 補上商品裡出現但還沒在 savedOrder 裡的分類（照預設規則順序）
       for (const rule of CATEGORY_RULES) {
         if (existingCats.has(rule.label) && !seen.has(rule.label)) {
           seen.add(rule.label);
@@ -331,7 +392,6 @@
         }
       }
 
-      // 3. 補上其餘自訂分類與「其他周邊」
       for (const cat of existingCats) {
         if (cat !== DEFAULT_CATEGORY && !seen.has(cat)) {
           seen.add(cat);
@@ -355,6 +415,10 @@
       return params.get('mode') === 'order';
     }
 
+    function isGroupEnded(groupData) {
+      return Boolean(groupData && groupData.status === 'ended');
+    }
+
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -362,6 +426,46 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
+    }
+
+    // 判斷單筆訂單的兩階段付款狀態（相容舊資料的 isPaid 欄位）
+    function getOrderPaymentFlags(ord) {
+      const goodsPaid = typeof ord.goodsPaid === 'boolean' ? ord.goodsPaid : Boolean(ord.isPaid);
+      const intlShippingPaid = typeof ord.intlShippingPaid === 'boolean' ? ord.intlShippingPaid : false;
+      return {
+        goodsPaid,
+        intlShippingPaid,
+        allPaid: goodsPaid && intlShippingPaid
+      };
+    }
+
+    // 計算某團的收款與結團 readiness
+    function computeGroupSettlement(groupData, ordersList) {
+      const activeOrders = (ordersList || []).filter(ord =>
+        Object.values(ord.cart || {}).some(q => q > 0)
+      );
+      const totalParticipants = activeOrders.length;
+      let goodsPaidCount = 0;
+      let intlPaidCount = 0;
+      let fullyPaidCount = 0;
+
+      activeOrders.forEach(ord => {
+        const flags = getOrderPaymentFlags(ord);
+        if (flags.goodsPaid) goodsPaidCount += 1;
+        if (flags.intlShippingPaid) intlPaidCount += 1;
+        if (flags.allPaid) fullyPaidCount += 1;
+      });
+
+      const canClose = totalParticipants > 0 && fullyPaidCount === totalParticipants;
+      return {
+        activeOrders,
+        totalParticipants,
+        goodsPaidCount,
+        intlPaidCount,
+        fullyPaidCount,
+        canClose,
+        isEnded: isGroupEnded(groupData)
+      };
     }
 
     // 匿名登入初始化
@@ -375,6 +479,8 @@
         document.getElementById('hostNickname').value = savedNick;
         document.getElementById('memberNickname').value = savedNick;
 
+        startHostGroupsListener(user.uid);
+
         // 檢查網址是否帶有 ?group=xxx
         const params = new URLSearchParams(window.location.search);
         const groupId = params.get('group');
@@ -383,6 +489,206 @@
         }
       }
     });
+
+    // 團主進行中團購即時監聽
+    function startHostGroupsListener(hostUid) {
+      if (unsubscribeHostGroups) {
+        unsubscribeHostGroups();
+        unsubscribeHostGroups = null;
+      }
+
+      const q = query(collection(db, 'groups'), where('hostUid', '==', hostUid));
+      unsubscribeHostGroups = onSnapshot(q, (snapshot) => {
+        hostGroups = [];
+        const activeIds = new Set();
+
+        snapshot.forEach(d => {
+          const gId = d.id;
+          activeIds.add(gId);
+          hostGroups.push({ id: gId, ...d.data() });
+
+          if (!unsubscribeHostOrdersMap[gId]) {
+            const oq = query(collection(db, 'orders'), where('groupId', '==', gId));
+            unsubscribeHostOrdersMap[gId] = onSnapshot(oq, (oSnap) => {
+              const list = [];
+              oSnap.forEach(od => list.push({ id: od.id, ...od.data() }));
+              hostOrdersByGroup[gId] = list;
+              renderHostGroupsPanel();
+            });
+          }
+        });
+
+        // 清理已不存在團購的訂單監聽器
+        Object.keys(unsubscribeHostOrdersMap).forEach(gId => {
+          if (!activeIds.has(gId)) {
+            unsubscribeHostOrdersMap[gId]();
+            delete unsubscribeHostOrdersMap[gId];
+            delete hostOrdersByGroup[gId];
+          }
+        });
+
+        hostGroups.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderHostGroupsPanel();
+      });
+    }
+
+    window.setHostGroupFilter = (mode) => {
+      hostGroupFilter = mode;
+      const activeBtn = document.getElementById('filterActiveGroupsBtn');
+      const endedBtn = document.getElementById('filterEndedGroupsBtn');
+      if (mode === 'active') {
+        activeBtn.className = 'px-3 py-1 rounded-lg font-bold bg-pink-600 text-white';
+        endedBtn.className = 'px-3 py-1 rounded-lg font-bold text-gray-600 hover:bg-gray-200';
+      } else {
+        endedBtn.className = 'px-3 py-1 rounded-lg font-bold bg-gray-800 text-white';
+        activeBtn.className = 'px-3 py-1 rounded-lg font-bold text-gray-600 hover:bg-gray-200';
+      }
+      renderHostGroupsPanel();
+    };
+
+    function renderHostGroupsPanel() {
+      const panel = document.getElementById('hostActiveGroupsPanel');
+      const listEl = document.getElementById('hostGroupsList');
+      if (!panel || !listEl || !currentUser) return;
+
+      if (hostGroups.length === 0) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+
+      const filtered = hostGroups.filter(g =>
+        hostGroupFilter === 'ended' ? isGroupEnded(g) : !isGroupEnded(g)
+      );
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-gray-400 py-5 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">${
+          hostGroupFilter === 'ended' ? '目前尚無已結團紀錄' : '目前沒有進行中的團購，可建立新團或切換至「已結團」查看'
+        }</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(grp => {
+        const orders = hostOrdersByGroup[grp.id] || [];
+        const st = computeGroupSettlement(grp, orders);
+        const rate = grp.exchangeRate || 0.215;
+        const jpShipTwd = Math.round((grp.jpShippingJpy || 0) * rate);
+        const intlShipTwd = grp.intlShippingTwd || 0;
+        const itemsMap = {};
+        (grp.items || []).forEach(it => { itemsMap[it.id] = it; });
+
+        // 計算全團已收款/待收款總金額（台幣）
+        let totalGoodsAndJpShipTwd = 0;
+        let collectedGoodsAndJpShipTwd = 0;
+        let totalIntlShipTwd = 0;
+        let collectedIntlShipTwd = 0;
+
+        const perFirstShip = st.totalParticipants > 0 ? Math.ceil(jpShipTwd / st.totalParticipants) : 0;
+        const perIntlShip = st.totalParticipants > 0 ? Math.ceil(intlShipTwd / st.totalParticipants) : 0;
+
+        st.activeOrders.forEach(ord => {
+          let userJpy = 0;
+          Object.entries(ord.cart || {}).forEach(([k, q]) => {
+            if (q <= 0) return;
+            const [itemId] = k.split('__');
+            if (itemsMap[itemId]) userJpy += itemsMap[itemId].priceJpy * q;
+          });
+          const firstAmt = Math.round(userJpy * rate) + perFirstShip;
+          const flags = getOrderPaymentFlags(ord);
+
+          totalGoodsAndJpShipTwd += firstAmt;
+          if (flags.goodsPaid) collectedGoodsAndJpShipTwd += firstAmt;
+
+          totalIntlShipTwd += perIntlShip;
+          if (flags.intlShippingPaid) collectedIntlShipTwd += perIntlShip;
+        });
+
+        const statusBadge = st.isEnded
+          ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">🔒 已結團</span>`
+          : (st.canClose
+            ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700">✅ 款項已全數收齊，可結團</span>`
+            : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">⏳ 收款進行中</span>`);
+
+        return `
+          <div class="border border-pink-100 rounded-xl p-4 bg-pink-50/20 hover:bg-pink-50/50 transition space-y-2.5">
+            <div class="flex flex-wrap justify-between items-start gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-base text-gray-900">${escapeHtml(grp.title)}</span>
+                  ${statusBadge}
+                </div>
+                <div class="text-xs text-gray-500 mt-1">
+                  跟團人數：<strong class="text-gray-800">${st.totalParticipants} 人</strong>
+                  ｜ 商品+日內運已付：<strong class="${st.goodsPaidCount === st.totalParticipants && st.totalParticipants > 0 ? 'text-green-600' : 'text-pink-600'}">${st.goodsPaidCount}/${st.totalParticipants} 人</strong> (NT$${collectedGoodsAndJpShipTwd.toLocaleString()} / $${totalGoodsAndJpShipTwd.toLocaleString()})
+                  ｜ 國際運已付：<strong class="${st.intlPaidCount === st.totalParticipants && st.totalParticipants > 0 ? 'text-green-600' : 'text-amber-600'}">${st.intlPaidCount}/${st.totalParticipants} 人</strong> (NT$${collectedIntlShipTwd.toLocaleString()} / $${totalIntlShipTwd.toLocaleString()})
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openGroupFromHostList('${grp.id}')" class="bg-white border border-pink-200 text-pink-700 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-pink-100">
+                  進入管理
+                </button>
+                ${!st.isEnded ? `
+                  <button
+                    onclick="closeGroupById('${grp.id}')"
+                    ${!st.canClose ? 'disabled' : ''}
+                    title="${st.canClose ? '全團已付款，可結束此團' : '尚有團員未完成兩階段付款'}"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      st.canClose
+                        ? 'bg-green-600 text-white hover:bg-green-700 shadow-sm'
+                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    }"
+                  >
+                    結束這個團
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openGroupFromHostList = (groupId) => {
+      const newUrl = `${window.location.origin}${window.location.pathname}?group=${groupId}`;
+      window.history.pushState({}, '', newUrl);
+      enterGroup(groupId);
+    };
+
+    // 結束團購（需全團已付清商品+日內運與國際運費）
+    window.closeGroupById = async (groupId) => {
+      const grp = hostGroups.find(g => g.id === groupId) || (currentGroupId === groupId ? currentGroupData : null);
+      const orders = hostOrdersByGroup[groupId] || (currentGroupId === groupId ? allOrders : []);
+      if (!grp) return;
+
+      const st = computeGroupSettlement(grp, orders);
+      if (st.totalParticipants === 0) {
+        return alert('目前尚無團員訂購紀錄，無法結束此團。');
+      }
+      if (!st.canClose) {
+        return alert(`尚有團員未完成付款（已全數付清 ${st.fullyPaidCount}/${st.totalParticipants} 人）。需等全團皆已付款後才能結束這個團喔！`);
+      }
+      if (!confirm(`確認全團 ${st.totalParticipants} 位團員皆已完成兩階段付款，正式結束「${grp.title}」嗎？`)) return;
+
+      await updateDoc(doc(db, 'groups', groupId), {
+        status: 'ended',
+        endedAt: Date.now()
+      });
+      alert(`🎉 「${grp.title}」已成功結團！`);
+    };
+
+    window.closeCurrentGroup = async () => {
+      if (!currentGroupId) return;
+      await window.closeGroupById(currentGroupId);
+    };
+
+    window.reopenCurrentGroup = async () => {
+      if (!currentGroupId || !currentGroupData) return;
+      if (currentGroupData.hostUid !== currentUser.uid) return;
+      if (!confirm('確定要重新開啟此團購嗎？')) return;
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        status: 'active'
+      });
+    };
 
     // 建立新團購
     window.createGroup = async () => {
@@ -402,6 +708,7 @@
         intlShippingTwd: 0,
         items: [],
         categoryOrder: [],
+        status: 'active',
         createdAt: Date.now()
       });
 
@@ -425,18 +732,27 @@
       window.history.pushState({}, '', window.location.pathname);
       document.getElementById('groupView').classList.add('hidden');
       document.getElementById('homeView').classList.remove('hidden');
+      renderHostGroupsPanel();
     };
 
     // 進入團購房間並即時監聽 Firebase
     function enterGroup(groupId) {
+      if (unsubscribeGroupDoc) {
+        unsubscribeGroupDoc();
+        unsubscribeGroupDoc = null;
+      }
+      if (unsubscribeGroupOrders) {
+        unsubscribeGroupOrders();
+        unsubscribeGroupOrders = null;
+      }
+
       currentGroupId = groupId;
       selectedItemIds.clear();
       activeOrderCategory = '__ALL__';
       document.getElementById('homeView').classList.add('hidden');
       document.getElementById('groupView').classList.remove('hidden');
 
-      // 監聽團購資訊與商品列表
-      onSnapshot(doc(db, 'groups', groupId), (snap) => {
+      unsubscribeGroupDoc = onSnapshot(doc(db, 'groups', groupId), (snap) => {
         if (!snap.exists()) {
           alert('找不到此團購專案，請確認連結是否正確！');
           return goHome();
@@ -458,9 +774,8 @@
         recalculateAll();
       });
 
-      // 監聽該團所有人的訂單
       const q = query(collection(db, 'orders'), where('groupId', '==', groupId));
-      onSnapshot(q, (snapshot) => {
+      unsubscribeGroupOrders = onSnapshot(q, (snapshot) => {
         allOrders = [];
         snapshot.forEach(d => {
           const data = d.data();
@@ -477,13 +792,32 @@
     function renderGroupHeader() {
       const isHost = currentGroupData.hostUid === currentUser.uid;
       const orderOnly = isOrderOnlyMode() && !isHost;
+      const ended = isGroupEnded(currentGroupData);
 
       document.getElementById('displayGroupTitle').textContent = currentGroupData.title;
       document.getElementById('displayRate').textContent = currentGroupData.exchangeRate;
 
       const jpShipTwd = Math.round((currentGroupData.jpShippingJpy || 0) * currentGroupData.exchangeRate);
-      const totalShipTwd = jpShipTwd + (currentGroupData.intlShippingTwd || 0);
-      document.getElementById('displayTotalShipping').textContent = totalShipTwd;
+      const intlShipTwd = currentGroupData.intlShippingTwd || 0;
+      document.getElementById('displayFirstStageShipping').textContent = jpShipTwd;
+      document.getElementById('displayIntlShipping').textContent = intlShipTwd;
+
+      const endedBanner = document.getElementById('endedGroupBanner');
+      const reopenBtn = document.getElementById('reopenGroupBtn');
+      const submitOrderBtn = document.getElementById('submitOrderBtn');
+
+      if (endedBanner) {
+        endedBanner.classList.toggle('hidden', !ended);
+      }
+      if (reopenBtn) {
+        reopenBtn.classList.toggle('hidden', !(ended && isHost));
+      }
+      if (submitOrderBtn) {
+        submitOrderBtn.disabled = ended;
+        submitOrderBtn.classList.toggle('opacity-50', ended);
+        submitOrderBtn.classList.toggle('cursor-not-allowed', ended);
+        submitOrderBtn.textContent = ended ? '已結團（唯讀）' : '儲存我的訂單';
+      }
 
       const tabHostBtn = document.getElementById('tabHostBtn');
       const aggregateSection = document.getElementById('aggregateSection');
@@ -512,7 +846,6 @@
       }
     }
 
-    // 渲染「我要點單」上方的商品分類頁籤
     function renderCategoryTabs() {
       const container = document.getElementById('categoryTabsContainer');
       if (!container || !currentGroupData) return;
@@ -520,7 +853,6 @@
       const items = currentGroupData.items || [];
       const categories = getOrderedCategories();
 
-      // 計算各分類商品數
       const counts = { __ALL__: items.length };
       items.forEach(it => {
         const c = getItemCategory(it);
@@ -562,12 +894,12 @@
       renderItems();
     };
 
-    // 渲染商品列表供點單（支援分類頁籤篩選 + 關鍵字搜尋）
     window.renderItems = function() {
       const container = document.getElementById('itemsContainer');
       const items = currentGroupData?.items || [];
       const isHost = currentGroupData?.hostUid === currentUser?.uid;
-      const showHostActions = isHost && !isOrderOnlyMode();
+      const ended = isGroupEnded(currentGroupData);
+      const showHostActions = isHost && !isOrderOnlyMode() && !ended;
 
       const searchInput = document.getElementById('orderSearchInput');
       const clearBtn = document.getElementById('clearSearchBtn');
@@ -581,7 +913,6 @@
         return;
       }
 
-      // 保留原始 index 以利團主直接編輯/刪除
       const filtered = items
         .map((item, idx) => ({ item, idx, cat: getItemCategory(item) }))
         .filter(({ item, cat }) => {
@@ -609,9 +940,9 @@
             <div class="flex justify-between items-center bg-gray-50 px-3 py-1.5 rounded-lg mt-1.5">
               <span class="text-xs font-medium text-gray-700">${escapeHtml(opt)}</span>
               <div class="flex items-center gap-2">
-                <button onclick="updateQty('${item.id}', '${escapeHtml(opt)}', -1)" class="w-6 h-6 rounded-full bg-white border border-gray-300 text-gray-600 font-bold hover:bg-gray-100">-</button>
+                <button ${ended ? 'disabled' : ''} onclick="updateQty('${item.id}', '${escapeHtml(opt)}', -1)" class="w-6 h-6 rounded-full bg-white border border-gray-300 text-gray-600 font-bold hover:bg-gray-100 disabled:opacity-40">-</button>
                 <span class="text-sm font-bold w-5 text-center">${qty}</span>
-                <button onclick="updateQty('${item.id}', '${escapeHtml(opt)}', 1)" class="w-6 h-6 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600">+</button>
+                <button ${ended ? 'disabled' : ''} onclick="updateQty('${item.id}', '${escapeHtml(opt)}', 1)" class="w-6 h-6 rounded-full bg-pink-500 text-white font-bold hover:bg-pink-600 disabled:opacity-40">+</button>
               </div>
             </div>
           `;
@@ -653,7 +984,6 @@
       const items = currentGroupData.items || [];
       const categories = getOrderedCategories();
 
-      // 同步更新商品管理區的分類篩選下拉
       if (filterSelect) {
         const prevVal = filterSelect.value || '__ALL__';
         filterSelect.innerHTML = `
@@ -695,7 +1025,6 @@
       }).join('');
     }
 
-    // 新增自訂分類頁籤
     window.addCustomCategory = async () => {
       const input = prompt('請輸入要新增的商品分類頁籤名稱（例如：扭蛋・隨機小物）：');
       if (!input || !input.trim()) return;
@@ -709,7 +1038,6 @@
       });
     };
 
-    // 修改分類頁籤名稱（同時把該分類底下所有商品的 category 一起更新成新名稱）
     window.renameCategoryTab = async (oldName) => {
       const input = prompt(`將分類頁籤「${oldName}」重新命名為：`, oldName);
       if (!input || !input.trim() || input.trim() === oldName) return;
@@ -741,7 +1069,6 @@
       alert(`✅ 已將頁籤「${oldName}」更名為「${newName}」！`);
     };
 
-    // 調整分類頁籤排序
     window.moveCategoryOrder = async (index, delta) => {
       const categories = getOrderedCategories();
       const targetIdx = index + delta;
@@ -755,7 +1082,6 @@
       });
     };
 
-    // 刪除空分類頁籤
     window.removeEmptyCategoryTab = async (catName) => {
       const categories = getOrderedCategories().filter(c => c !== catName);
       await updateDoc(doc(db, 'groups', currentGroupId), {
@@ -763,7 +1089,6 @@
       });
     };
 
-    // 全部商品重新依名稱關鍵字自動偵測分類
     window.reAutoCategorizeAll = async () => {
       const items = currentGroupData?.items || [];
       if (items.length === 0) return alert('目前沒有商品可分類！');
@@ -781,7 +1106,6 @@
       alert('✅ 已完成全部商品自動歸類！');
     };
 
-    // 單一商品手動調整分類
     window.changeSingleItemCategory = async (idx) => {
       const items = [...(currentGroupData?.items || [])];
       const target = items[idx];
@@ -807,7 +1131,6 @@
       });
     };
 
-    // 批次調整已勾選商品的分類
     window.batchSetCategory = async () => {
       if (selectedItemIds.size === 0) {
         return alert('請先勾選要調整分類的商品！');
@@ -835,7 +1158,6 @@
       alert(`✅ 已將 ${selectedItemIds.size} 項商品歸類至「${chosenCat}」！`);
     };
 
-    // 渲染團主管理下的商品清單（支援分類篩選、勾選批次刪除、批次改分類、設定衣服尺寸）
     window.renderHostItemList = function() {
       const container = document.getElementById('hostItemList');
       const batchBar = document.getElementById('hostBatchBar');
@@ -948,7 +1270,6 @@
       alert('✅ 已刪除勾選的商品！');
     };
 
-    // 單一商品設定尺寸/款式（包含 XXL）
     window.setItemSizes = async (idx) => {
       const items = [...(currentGroupData?.items || [])];
       const target = items[idx];
@@ -971,7 +1292,6 @@
       await updateDoc(doc(db, 'groups', currentGroupId), { items });
     };
 
-    // 批次幫所有勾選的衣服設定相同尺寸（包含 XXL）
     window.batchSetClothingSizes = async () => {
       if (selectedItemIds.size === 0) {
         return alert('請先勾選要設定尺寸的衣服商品！');
@@ -997,6 +1317,7 @@
     };
 
     window.updateQty = (itemId, option, delta) => {
+      if (isGroupEnded(currentGroupData)) return alert('此團購已結團，無法修改數量。');
       const key = `${itemId}__${option}`;
       const next = (myDraftCart[key] || 0) + delta;
       if (next <= 0) {
@@ -1008,8 +1329,8 @@
       recalculateAll();
     };
 
-    // 在分帳明細頁面直接調整或刪除「自己的」已訂購品項，並即時同步回 Firebase
     window.adjustSavedOrderItem = async (orderId, cartKey, delta) => {
+      if (isGroupEnded(currentGroupData)) return alert('此團購已結團，無法調整訂單項目。');
       const targetOrder = allOrders.find(o => o.id === orderId);
       if (!targetOrder || targetOrder.userUid !== currentUser.uid) {
         return alert('只能調整自己的訂單項目喔！');
@@ -1035,6 +1356,7 @@
     };
 
     window.removeSavedOrderItem = async (orderId, cartKey) => {
+      if (isGroupEnded(currentGroupData)) return alert('此團購已結團，無法刪除訂單項目。');
       const targetOrder = allOrders.find(o => o.id === orderId);
       if (!targetOrder || targetOrder.userUid !== currentUser.uid) {
         return alert('只能刪除自己的訂單項目喔！');
@@ -1053,42 +1375,66 @@
       });
     };
 
-    // 送出個人訂單至 Firebase
     window.submitMyOrder = async () => {
+      if (isGroupEnded(currentGroupData)) return alert('此團購已結團，無法送出或修改訂單。');
       const nick = document.getElementById('memberNickname').value.trim();
       if (!nick) return alert('請先在上方輸入你的「跟團暱稱」再送出訂單喔！');
       localStorage.setItem('sakura_nick', nick);
 
       const orderDocId = `${currentGroupId}_${currentUser.uid}`;
+      const existingOrder = allOrders.find(o => o.id === orderDocId);
+      const existingFlags = existingOrder ? getOrderPaymentFlags(existingOrder) : { goodsPaid: false, intlShippingPaid: false };
+
       await setDoc(doc(db, 'orders', orderDocId), {
         groupId: currentGroupId,
         userUid: currentUser.uid,
         userName: nick,
         cart: myDraftCart,
+        goodsPaid: existingFlags.goodsPaid,
+        intlShippingPaid: existingFlags.intlShippingPaid,
+        isPaid: existingFlags.goodsPaid && existingFlags.intlShippingPaid,
         updatedAt: Date.now()
       }, { merge: true });
 
       alert('✅ 你的訂單已儲存並同步給團主！');
     };
 
-    // 計算個人金額、全團彙總、以及運費均分（明細改為條列式，且本人可直接調整/刪除）
+    // 切換兩階段付款狀態（stage: 'goods' = 商品+日本國內運 / 'intl' = 國際運費）
+    window.toggleStagePaid = async (orderId, stage, status) => {
+      if (!currentGroupData || currentGroupData.hostUid !== currentUser.uid) {
+        return alert('只有團主可以更新收款狀態喔！');
+      }
+      const target = allOrders.find(o => o.id === orderId);
+      const currentFlags = target ? getOrderPaymentFlags(target) : { goodsPaid: false, intlShippingPaid: false };
+
+      const nextGoodsPaid = stage === 'goods' ? Boolean(status) : currentFlags.goodsPaid;
+      const nextIntlPaid = stage === 'intl' ? Boolean(status) : currentFlags.intlShippingPaid;
+
+      await updateDoc(doc(db, 'orders', orderId), {
+        goodsPaid: nextGoodsPaid,
+        intlShippingPaid: nextIntlPaid,
+        isPaid: nextGoodsPaid && nextIntlPaid
+      });
+    };
+
+    // 計算個人金額、兩階段分帳、全團彙總與結團條件
     function recalculateAll() {
       if (!currentGroupData) return;
       const itemsMap = {};
       (currentGroupData.items || []).forEach(it => itemsMap[it.id] = it);
       const rate = currentGroupData.exchangeRate || 0.215;
 
-      // 總運費（台幣）
+      // 第一階段運費：日本境內運費（台幣）
       const jpShipTwd = Math.round((currentGroupData.jpShippingJpy || 0) * rate);
-      const totalShipTwd = jpShipTwd + (currentGroupData.intlShippingTwd || 0);
+      // 第二階段運費：國際運費（台幣）
+      const intlShipTwd = currentGroupData.intlShippingTwd || 0;
 
-      // 篩選出有實際購買商品的人（參與分攤運費的人數）
-      const activeOrders = allOrders.filter(ord => {
-        return Object.values(ord.cart || {}).some(q => q > 0);
-      });
+      const settlement = computeGroupSettlement(currentGroupData, allOrders);
+      const activeOrders = settlement.activeOrders;
+      const activeCount = settlement.totalParticipants;
 
-      const activeCount = activeOrders.length;
-      const perPersonShipping = activeCount > 0 ? Math.ceil(totalShipTwd / activeCount) : 0;
+      const perPersonFirstShip = activeCount > 0 ? Math.ceil(jpShipTwd / activeCount) : 0;
+      const perPersonIntlShip = activeCount > 0 ? Math.ceil(intlShipTwd / activeCount) : 0;
 
       // 更新個人底部預覽條
       let myJpy = 0;
@@ -1099,19 +1445,56 @@
       const myGoodsTwd = Math.round(myJpy * rate);
       const myIsSaved = activeOrders.some(o => o.userUid === currentUser.uid);
       const estDivisor = myIsSaved ? activeCount : (activeCount + 1);
-      const myEstShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(totalShipTwd / estDivisor) : 0;
+
+      const myEstFirstShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(jpShipTwd / estDivisor) : 0;
+      const myEstIntlShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(intlShipTwd / estDivisor) : 0;
+
+      const myFirstStageTotal = myGoodsTwd + myEstFirstShip;
+      const myGrandTotal = myFirstStageTotal + myEstIntlShip;
 
       document.getElementById('myJpyTotal').textContent = `¥${myJpy.toLocaleString()}`;
-      document.getElementById('myTwdGoods').textContent = myGoodsTwd.toLocaleString();
-      document.getElementById('myFinalTotal').textContent = (myGoodsTwd + myEstShip).toLocaleString();
+      document.getElementById('myFirstStagePreview').textContent = `NT$${myFirstStageTotal.toLocaleString()}`;
+      document.getElementById('myIntlShippingPreview').textContent = `NT$${myEstIntlShip.toLocaleString()}`;
+      document.getElementById('myFinalTotal').textContent = myGrandTotal.toLocaleString();
 
-      // 統計全團彙總表 & 個人帳單
+      // 更新團主後台結團按鈕與摘要
+      const closeBtn = document.getElementById('closeGroupBtn');
+      const hintEl = document.getElementById('settlementStatusHint');
+      const summaryBar = document.getElementById('hostSettlementSummaryBar');
+
+      if (closeBtn && hintEl && summaryBar) {
+        if (settlement.isEnded) {
+          closeBtn.disabled = true;
+          closeBtn.textContent = '已結束此團';
+          hintEl.textContent = '此團購已正式結束。如需修改內容，可先點選上方橫幅「重新開啟此團」。';
+        } else if (settlement.canClose) {
+          closeBtn.disabled = false;
+          closeBtn.textContent = '結束這個團';
+          hintEl.textContent = '全團每位團員皆已完成「商品+日內運」與「國際運費」付款，可以正式結束此團！';
+        } else {
+          closeBtn.disabled = true;
+          closeBtn.textContent = '結束這個團';
+          hintEl.textContent = settlement.totalParticipants === 0
+            ? '目前尚無團員訂購紀錄。'
+            : `尚有團員未完成兩階段付款（已全數付清 ${settlement.fullyPaidCount}/${settlement.totalParticipants} 人），全團皆已付款後按鈕將啟用。`;
+        }
+
+        summaryBar.innerHTML = `
+          <span>跟團人數：<strong>${settlement.totalParticipants} 人</strong></span>
+          <span>① 商品+日內運已付：<strong>${settlement.goodsPaidCount} / ${settlement.totalParticipants} 人</strong></span>
+          <span>② 國際運費已付：<strong>${settlement.intlPaidCount} / ${settlement.totalParticipants} 人</strong></span>
+          <span>已全數付清：<strong>${settlement.fullyPaidCount} / ${settlement.totalParticipants} 人</strong></span>
+        `;
+      }
+
+      // 統計全團彙總表 & 個人兩階段帳單
       const aggregate = {};
       const isHost = currentGroupData.hostUid === currentUser.uid;
       const orderOnly = isOrderOnlyMode() && !isHost;
+      const ended = settlement.isEnded;
 
       document.getElementById('participantCountBadge').textContent =
-        `總運費 NT$${totalShipTwd} ÷ ${activeCount} 人 = 每人 NT$${perPersonShipping}`;
+        `日內運 NT$${jpShipTwd} (每人 $${perPersonFirstShip}) ｜ 國際運 NT$${intlShipTwd} (每人 $${perPersonIntlShip})`;
 
       const visibleOrders = orderOnly
         ? activeOrders.filter(ord => ord.userUid === currentUser.uid)
@@ -1120,6 +1503,8 @@
       const billsHtml = visibleOrders.map(ord => {
         let userJpy = 0;
         const isMe = ord.userUid === currentUser.uid;
+        const canEditMyItems = isMe && !ended;
+        const flags = getOrderPaymentFlags(ord);
         const itemRows = [];
 
         Object.entries(ord.cart || {}).forEach(([key, qty]) => {
@@ -1149,7 +1534,7 @@
               </div>
 
               <div class="flex items-center gap-2 shrink-0 ml-auto">
-                ${isMe ? `
+                ${canEditMyItems ? `
                   <div class="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-1.5 py-0.5">
                     <button onclick="adjustSavedOrderItem('${ord.id}', '${safeKey}', -1)" title="減少數量" class="w-5 h-5 rounded hover:bg-gray-100 text-gray-600 font-bold">-</button>
                     <span class="font-bold text-gray-800 px-1">x${qty}</span>
@@ -1168,19 +1553,28 @@
         });
 
         const userGoodsTwd = Math.round(userJpy * rate);
-        const userTotalTwd = userGoodsTwd + perPersonShipping;
+        const userFirstStageTwd = userGoodsTwd + perPersonFirstShip;
+        const userIntlStageTwd = perPersonIntlShip;
+        const userTotalTwd = userFirstStageTwd + userIntlStageTwd;
+
+        const cardStyle = flags.allPaid
+          ? 'bg-green-50/60 border-green-200'
+          : (isMe ? 'bg-pink-50/30 border-pink-200' : 'bg-gray-50 border-gray-200');
 
         return `
-          <div class="p-4 rounded-xl border ${ord.isPaid ? 'bg-green-50/60 border-green-200' : (isMe ? 'bg-pink-50/30 border-pink-200' : 'bg-gray-50 border-gray-200')}">
-            <div class="flex justify-between items-center pb-2.5 border-b border-gray-200/80">
-              <div class="flex items-center gap-2">
+          <div class="p-4 rounded-xl border ${cardStyle}">
+            <div class="flex flex-wrap justify-between items-start gap-2 pb-2.5 border-b border-gray-200/80">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="font-bold text-base text-gray-900">${escapeHtml(ord.userName)}</span>
-                ${isMe ? '<span class="text-[11px] bg-pink-600 text-white px-2 py-0.5 rounded-full font-medium">我的訂單（可調整）</span>' : ''}
-                ${ord.isPaid ? '<span class="text-xs text-green-600 font-semibold">✔ 已付款</span>' : ''}
+                ${canEditMyItems ? '<span class="text-[11px] bg-pink-600 text-white px-2 py-0.5 rounded-full font-medium">我的訂單（可調整）</span>' : ''}
+                ${flags.allPaid ? '<span class="text-xs text-green-700 bg-green-100 px-2 py-0.5 rounded-full font-semibold">✔ 兩階段皆已付清</span>' : ''}
               </div>
               <div class="text-right">
-                <span class="text-base font-bold text-pink-600">NT$ ${userTotalTwd.toLocaleString()}</span>
-                <div class="text-[11px] text-gray-500">商品 $${userGoodsTwd.toLocaleString()} + 運費 $${perPersonShipping.toLocaleString()}</div>
+                <span class="text-base font-bold text-pink-600">合計 NT$ ${userTotalTwd.toLocaleString()}</span>
+                <div class="text-[11px] text-gray-500">
+                  ① 商品+日內運 $${userFirstStageTwd.toLocaleString()} <span class="${flags.goodsPaid ? 'text-green-600 font-semibold' : 'text-amber-600'}">(${flags.goodsPaid ? '已付' : '未付'})</span>
+                  ｜ ② 國際運 $${userIntlStageTwd.toLocaleString()} <span class="${flags.intlShippingPaid ? 'text-green-600 font-semibold' : 'text-amber-600'}">(${flags.intlShippingPaid ? '已付' : '未付'})</span>
+                </div>
               </div>
             </div>
 
@@ -1189,9 +1583,26 @@
             </ul>
 
             ${isHost ? `
-              <div class="mt-2.5 pt-2.5 border-t border-gray-200/70 flex justify-end">
-                <button onclick="togglePaid('${ord.id}', ${!ord.isPaid})" class="text-xs px-3 py-1 rounded-lg font-medium ${ord.isPaid ? 'bg-gray-200 text-gray-700' : 'bg-green-600 text-white'}">
-                  ${ord.isPaid ? '取消已付款' : '標記為已收款'}
+              <div class="mt-3 pt-2.5 border-t border-gray-200/70 flex flex-wrap justify-end gap-2">
+                <button
+                  onclick="toggleStagePaid('${ord.id}', 'goods', ${!flags.goodsPaid})"
+                  class="text-xs px-3 py-1.5 rounded-lg font-bold transition ${
+                    flags.goodsPaid
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200'
+                      : 'bg-pink-600 text-white hover:bg-pink-700'
+                  }"
+                >
+                  ${flags.goodsPaid ? '✔ 商品+日內運已付（取消）' : '標記商品+日內運已付'}
+                </button>
+                <button
+                  onclick="toggleStagePaid('${ord.id}', 'intl', ${!flags.intlShippingPaid})"
+                  class="text-xs px-3 py-1.5 rounded-lg font-bold transition ${
+                    flags.intlShippingPaid
+                      ? 'bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200'
+                      : 'bg-amber-500 text-white hover:bg-amber-600'
+                  }"
+                >
+                  ${flags.intlShippingPaid ? '✔ 國際運費已付（取消）' : '標記國際運費已付'}
                 </button>
               </div>
             ` : ''}
@@ -1223,8 +1634,8 @@
         : '<div class="text-sm text-gray-400 py-2">尚無訂購統計</div>';
     }
 
-    // 呼叫 Vercel API 自動抓取官網網址（整合後端回傳的 options 尺寸/款式，並自動偵測分類）
     window.scrapeOfficialUrl = async () => {
+      if (isGroupEnded(currentGroupData)) return alert('此團購已結團，無法新增商品。');
       const url = document.getElementById('scrapeUrlInput').value.trim();
       if (!url) return alert('請輸入櫻坂官網商品網址！');
 
@@ -1264,8 +1675,8 @@
       }
     };
 
-    // 手動新增單項商品（可指定分類，留空則自動偵測歸類）
     window.addManualItem = async () => {
+      if (isGroupEnded(currentGroupData)) return alert('此團購已結團，無法新增商品。');
       const name = document.getElementById('manualName').value.trim();
       const priceJpy = parseInt(document.getElementById('manualPrice').value, 10);
       const imageUrl = document.getElementById('manualImage').value.trim();
@@ -1321,11 +1732,7 @@
         jpShippingJpy,
         intlShippingTwd
       });
-      alert('✅ 匯率與運費已更新，所有團員應付金額已自動重新分攤！');
-    };
-
-    window.togglePaid = async (orderId, status) => {
-      await updateDoc(doc(db, 'orders', orderId), { isPaid: status });
+      alert('✅ 匯率與兩階段運費已更新，所有團員應付金額已自動重新分攤！');
     };
 
     window.saveNickname = () => {
@@ -1336,7 +1743,6 @@
       }
     };
 
-    // 複製團員點單專用連結（自動帶入 ?group=xxx&mode=order）
     window.copyShareLink = () => {
       const urlObj = new URL(window.location.href);
       if (currentGroupId) {
@@ -1362,3 +1768,9 @@
   </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_content_v7)
+
+print("Generated index.html successfully, size:", len(html_content_v7))
