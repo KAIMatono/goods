@@ -131,11 +131,30 @@
           </div>
         </div>
 
-        <!-- 暱稱設定列 -->
-        <div class="mt-4 pt-3 border-t border-gray-100 flex items-center gap-2">
-          <span class="text-sm text-gray-600">你的跟團暱稱：</span>
-          <input id="memberNickname" type="text" placeholder="請輸入你的名字" class="border border-gray-300 rounded-lg px-3 py-1 text-sm w-40 focus:outline-none focus:border-pink-400" />
-          <button onclick="saveNickname()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg">儲存暱稱</button>
+        <!-- 暱稱設定列 + 訂單確認與金額結算 -->
+        <div class="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm text-gray-600">你的跟團暱稱：</span>
+            <input id="memberNickname" type="text" placeholder="請輸入你的名字" class="border border-gray-300 rounded-lg px-3 py-1 text-sm w-40 focus:outline-none focus:border-pink-400" />
+            <button onclick="saveNickname()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg">儲存暱稱</button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-3 ml-auto bg-pink-50/70 border border-pink-100 rounded-xl px-3.5 py-2">
+            <div class="text-right">
+              <div class="text-[11px] text-gray-500">
+                商品+日內運：<span id="myFirstStagePreview" class="font-bold text-gray-800">NT$0</span>
+                <span class="text-gray-400 mx-1">|</span>
+                國際運：<span id="myIntlShippingPreview" class="font-bold text-amber-600">NT$0</span>
+              </div>
+              <div id="shippingPreviewRow" class="text-xs sm:text-sm font-bold text-pink-600 mt-0.5">
+                合計預估：NT$ <span id="myFinalTotal" class="text-base sm:text-lg">0</span>
+                <span class="text-[11px] font-normal text-gray-500 ml-1">(日幣小計 <span id="myJpyTotal">¥0</span>)</span>
+              </div>
+            </div>
+            <button id="submitOrderBtn" onclick="submitMyOrder()" class="sakura-gradient text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl shadow hover:opacity-95 transition shrink-0">
+              儲存我的訂單
+            </button>
+          </div>
         </div>
       </div>
 
@@ -163,22 +182,6 @@
           <!-- 商品卡片動態產生 -->
         </div>
 
-        <!-- 個人即時結算條 -->
-        <div class="bg-white rounded-2xl shadow-md border border-pink-200 p-5 sticky bottom-4 z-20">
-          <div class="flex justify-between items-center gap-3">
-            <div>
-              <div class="text-xs text-gray-500">
-                商品+日內運預估：<span id="myFirstStagePreview" class="font-bold text-gray-800">NT$0</span>
-                <span class="text-gray-400 mx-1">|</span>
-                國際運預估：<span id="myIntlShippingPreview" class="font-bold text-amber-600">NT$0</span>
-              </div>
-              <div id="shippingPreviewRow" class="text-sm font-bold text-pink-600 mt-0.5">合計預估總金額：NT$ <span id="myFinalTotal" class="text-xl">0</span> <span class="text-xs font-normal text-gray-400">(日幣小計 ¥<span id="myJpyTotal">0</span>)</span></div>
-            </div>
-            <button id="submitOrderBtn" onclick="submitMyOrder()" class="sakura-gradient text-white font-bold px-6 py-3 rounded-xl shadow hover:opacity-95 transition shrink-0">
-              儲存我的訂單
-            </button>
-          </div>
-        </div>
       </div>
 
       <!-- 分頁 2：統計與分帳看板（兩階段付款按鈕：商品+日本國內運 / 國際運費） -->
