@@ -139,22 +139,7 @@
             <button onclick="saveNickname()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg">儲存暱稱</button>
           </div>
 
-          <div class="flex flex-wrap items-center justify-end gap-3 ml-auto bg-pink-50/70 border border-pink-100 rounded-xl px-3.5 py-2">
-            <div class="text-right">
-              <div class="text-[11px] text-gray-500">
-                商品+日內運：<span id="myFirstStagePreview" class="font-bold text-gray-800">NT$0</span>
-                <span class="text-gray-400 mx-1">|</span>
-                國際運：<span id="myIntlShippingPreview" class="font-bold text-amber-600">NT$0</span>
-              </div>
-              <div id="shippingPreviewRow" class="text-xs sm:text-sm font-bold text-pink-600 mt-0.5">
-                合計預估：NT$ <span id="myFinalTotal" class="text-base sm:text-lg">0</span>
-                <span class="text-[11px] font-normal text-gray-500 ml-1">(日幣小計 <span id="myJpyTotal">¥0</span>)</span>
-              </div>
-            </div>
-            <button id="submitOrderBtn" onclick="submitMyOrder()" class="sakura-gradient text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl shadow hover:opacity-95 transition shrink-0">
-              儲存我的訂單
-            </button>
-          </div>
+
         </div>
       </div>
 
@@ -200,6 +185,22 @@
             </div>
             <span id="participantCountBadge" class="text-xs bg-pink-100 text-pink-700 px-2.5 py-1 rounded-full font-medium">共 0 人分攤運費</span>
           </div>
+
+          <!-- 團員暱稱搜尋與付款狀態篩選 -->
+          <div id="billsFilterBar" class="flex flex-wrap items-center gap-2 mb-3.5 bg-pink-50/50 border border-pink-100 rounded-xl p-2.5">
+            <div class="flex items-center gap-1.5 flex-1 min-w-[180px]">
+              <input id="billMemberSearchInput" type="text" oninput="renderBillsSection()" placeholder="🔍 搜尋團員暱稱..." class="w-full bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-pink-400" />
+              <button id="clearBillSearchBtn" onclick="clearBillMemberSearch()" class="hidden text-xs text-gray-400 hover:text-gray-600 px-1.5 py-1 shrink-0">清除</button>
+            </div>
+            <div id="billPaymentFilterGroup" class="flex flex-wrap items-center gap-1 bg-white/80 p-1 rounded-lg border border-pink-100 text-xs">
+              <button data-bill-filter="all" onclick="setBillPaymentFilter('all')" class="px-2.5 py-1 rounded-md font-bold bg-pink-600 text-white transition">全部</button>
+              <button data-bill-filter="unpaid_any" onclick="setBillPaymentFilter('unpaid_any')" class="px-2.5 py-1 rounded-md font-bold text-gray-600 hover:bg-pink-50 transition">尚未付清</button>
+              <button data-bill-filter="unpaid_goods" onclick="setBillPaymentFilter('unpaid_goods')" class="px-2.5 py-1 rounded-md font-bold text-gray-600 hover:bg-pink-50 transition">① 商品+日內運未付</button>
+              <button data-bill-filter="unpaid_intl" onclick="setBillPaymentFilter('unpaid_intl')" class="px-2.5 py-1 rounded-md font-bold text-gray-600 hover:bg-pink-50 transition">② 國際運未付</button>
+              <button data-bill-filter="all_paid" onclick="setBillPaymentFilter('all_paid')" class="px-2.5 py-1 rounded-md font-bold text-gray-600 hover:bg-pink-50 transition">已全數付清</button>
+            </div>
+          </div>
+
           <div id="memberBillsList" class="space-y-3"></div>
         </div>
       </div>
@@ -362,6 +363,65 @@
 
   </main>
 
+  <!-- 低干擾浮動點單結算列（僅於「我要點單」分頁顯示，支援收合最小化以減少遮擋商品圖） -->
+  <div id="floatingOrderDock" class="hidden fixed bottom-3 inset-x-0 z-30 pointer-events-none px-3 sm:px-4">
+    <div class="max-w-4xl mx-auto flex justify-end">
+      <!-- 最小化收合膠囊（預設展開時隱藏，點擊可縮成精簡膠囊） -->
+      <button
+        id="dockExpandPill"
+        onclick="setFloatingDockCollapsed(false)"
+        class="hidden pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-md border border-pink-200 shadow-lg rounded-full px-3.5 py-2 text-xs font-bold text-gray-800 hover:bg-pink-50 transition"
+        title="展開點單結算列"
+      >
+        <span class="w-2 h-2 rounded-full bg-pink-500"></span>
+        <span>NT$ <span id="dockCollapsedTotal">0</span></span>
+        <span id="dockCollapsedBadge" class="hidden bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded-full text-[10px]">未存</span>
+        <span class="text-pink-600">▲</span>
+      </button>
+
+      <!-- 展開狀態：精簡浮動結算條 -->
+      <div
+        id="dockExpandedBar"
+        class="pointer-events-auto w-full sm:w-auto sm:min-w-[420px] max-w-full bg-white/95 backdrop-blur-md border border-pink-200 shadow-xl rounded-2xl px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 transition"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <button
+            onclick="setFloatingDockCollapsed(true)"
+            title="最小化結算列（減少遮擋商品）"
+            class="w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 text-xs font-bold flex items-center justify-center shrink-0 transition"
+          >
+            ▼
+          </button>
+
+          <div id="unsavedDraftBanner" class="hidden flex items-center gap-1.5 bg-amber-100/95 border border-amber-300 text-amber-900 text-[11px] font-bold px-2.5 py-1 rounded-lg shrink-0">
+            <span>⚠️ 未儲存</span>
+            <button onclick="discardDraftChanges()" class="underline hover:text-amber-950 font-semibold">還原</button>
+          </div>
+
+          <div class="leading-tight min-w-0">
+            <div class="text-[11px] text-gray-500 truncate">
+              商品+日內運 <span id="myFirstStagePreview" class="font-bold text-gray-800">NT$0</span>
+              <span class="text-gray-300 mx-1">/</span>
+              國際運 <span id="myIntlShippingPreview" class="font-bold text-amber-600">NT$0</span>
+            </div>
+            <div id="shippingPreviewRow" class="text-xs sm:text-sm font-bold text-pink-600 mt-0.5 truncate">
+              合計：NT$ <span id="myFinalTotal" class="text-sm sm:text-base">0</span>
+              <span class="text-[11px] font-normal text-gray-400 ml-1">(<span id="myJpyTotal">¥0</span>)</span>
+            </div>
+          </div>
+        </div>
+
+        <button
+          id="submitOrderBtn"
+          onclick="submitMyOrder()"
+          class="sakura-gradient text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow hover:opacity-95 transition shrink-0 ml-auto sm:ml-0"
+        >
+          儲存我的訂單
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase SDK -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -387,12 +447,18 @@
     let currentGroupData = null;
     let allOrders = [];
     let myDraftCart = {}; // { "itemId__option": qty }
+    let mySavedCartSnapshot = {}; // 最後一次從 Firebase 同步或送出的已存購物車快照
+    let hasUnsavedDraftChanges = false;
     let selectedItemIds = new Set();
     let activeOrderCategory = '__ALL__';
+    let currentActiveTab = 'order';
+    let isFloatingDockCollapsed = false;
 
     let hostGroups = [];
     let hostOrdersByGroup = {}; // { groupId: [orderDocs] }
     let hostGroupFilter = 'active'; // 'active' | 'ended'
+    let billPaymentFilter = 'all'; // 'all' | 'unpaid_any' | 'unpaid_goods' | 'unpaid_intl' | 'all_paid'
+    let latestBillsContext = null;
     let unsubscribeGroupDoc = null;
     let unsubscribeGroupOrders = null;
     let unsubscribeHostGroups = null;
@@ -478,6 +544,92 @@
       if (isHost) return false;
       return isOrderOnlyMode() || !canMembersSeeEachOtherOrders(groupData);
     }
+
+    function normalizeCartMap(cartObj) {
+      const normalized = {};
+      Object.entries(cartObj || {}).forEach(([k, v]) => {
+        const q = Number(v) || 0;
+        if (q > 0) normalized[k] = q;
+      });
+      return normalized;
+    }
+
+    function areCartsEqual(cartA, cartB) {
+      const a = normalizeCartMap(cartA);
+      const b = normalizeCartMap(cartB);
+      const keysA = Object.keys(a);
+      const keysB = Object.keys(b);
+      if (keysA.length !== keysB.length) return false;
+      return keysA.every(k => a[k] === b[k]);
+    }
+
+    function updateDraftDirtyState(forceDirty = null) {
+      if (forceDirty === true) {
+        hasUnsavedDraftChanges = true;
+      } else if (forceDirty === false) {
+        hasUnsavedDraftChanges = false;
+      } else {
+        hasUnsavedDraftChanges = !areCartsEqual(myDraftCart, mySavedCartSnapshot);
+      }
+
+      const banner = document.getElementById('unsavedDraftBanner');
+      const submitBtn = document.getElementById('submitOrderBtn');
+      const ended = isGroupEnded(currentGroupData);
+
+      const collapsedBadge = document.getElementById('dockCollapsedBadge');
+      if (banner) {
+        banner.classList.toggle('hidden', !hasUnsavedDraftChanges || ended);
+      }
+      if (collapsedBadge) {
+        collapsedBadge.classList.toggle('hidden', !hasUnsavedDraftChanges || ended);
+      }
+      if (submitBtn && !ended) {
+        if (hasUnsavedDraftChanges) {
+          submitBtn.textContent = '💾 儲存變更';
+          submitBtn.classList.add('ring-2', 'ring-amber-400');
+        } else {
+          submitBtn.textContent = '儲存我的訂單';
+          submitBtn.classList.remove('ring-2', 'ring-amber-400');
+        }
+      }
+    }
+
+    window.discardDraftChanges = () => {
+      if (!hasUnsavedDraftChanges) return;
+      myDraftCart = { ...mySavedCartSnapshot };
+      updateDraftDirtyState(false);
+      renderItems();
+      recalculateAll();
+    };
+
+    window.addEventListener('beforeunload', (e) => {
+      if (hasUnsavedDraftChanges && !isGroupEnded(currentGroupData)) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    function syncFloatingDockVisibility() {
+      const dock = document.getElementById('floatingOrderDock');
+      const groupView = document.getElementById('groupView');
+      const expandedBar = document.getElementById('dockExpandedBar');
+      const expandPill = document.getElementById('dockExpandPill');
+      if (!dock) return;
+
+      const inGroup = groupView && !groupView.classList.contains('hidden');
+      const shouldShow = Boolean(inGroup && currentActiveTab === 'order');
+      dock.classList.toggle('hidden', !shouldShow);
+
+      if (expandedBar && expandPill) {
+        expandedBar.classList.toggle('hidden', isFloatingDockCollapsed);
+        expandPill.classList.toggle('hidden', !isFloatingDockCollapsed);
+      }
+    }
+
+    window.setFloatingDockCollapsed = (collapsed) => {
+      isFloatingDockCollapsed = Boolean(collapsed);
+      syncFloatingDockVisibility();
+    };
 
     function isGroupEnded(groupData) {
       return Boolean(groupData && groupData.status === 'ended');
@@ -852,9 +1004,14 @@
     };
 
     window.goHome = () => {
+      if (hasUnsavedDraftChanges && !isGroupEnded(currentGroupData)) {
+        const leave = confirm('你有尚未儲存的數量變更，確定要返回團購總覽嗎？');
+        if (!leave) return;
+      }
       window.history.pushState({}, '', window.location.pathname);
       document.getElementById('groupView').classList.add('hidden');
       document.getElementById('homeView').classList.remove('hidden');
+      syncFloatingDockVisibility();
       renderHostGroupsPanel();
     };
 
@@ -870,10 +1027,16 @@
       }
 
       currentGroupId = groupId;
+      myDraftCart = {};
+      mySavedCartSnapshot = {};
+      updateDraftDirtyState(false);
       selectedItemIds.clear();
       activeOrderCategory = '__ALL__';
       document.getElementById('homeView').classList.add('hidden');
       document.getElementById('groupView').classList.remove('hidden');
+      currentActiveTab = 'order';
+      isFloatingDockCollapsed = false;
+      syncFloatingDockVisibility();
 
       unsubscribeGroupDoc = onSnapshot(doc(db, 'groups', groupId), (snap) => {
         if (!snap.exists()) {
@@ -904,7 +1067,12 @@
           const data = d.data();
           allOrders.push({ id: d.id, ...data });
           if (data.userUid === currentUser.uid) {
-            myDraftCart = { ...(data.cart || {}) };
+            const incomingCart = normalizeCartMap(data.cart || {});
+            mySavedCartSnapshot = { ...incomingCart };
+            if (!hasUnsavedDraftChanges) {
+              myDraftCart = { ...incomingCart };
+            }
+            updateDraftDirtyState();
             renderItems();
           }
         });
@@ -1475,6 +1643,7 @@
       } else {
         myDraftCart[key] = next;
       }
+      updateDraftDirtyState();
       renderItems();
       recalculateAll();
     };
@@ -1535,17 +1704,24 @@
       const existingOrder = allOrders.find(o => o.id === orderDocId);
       const existingFlags = existingOrder ? getOrderPaymentFlags(existingOrder) : { goodsPaid: false, intlShippingPaid: false };
 
+      const cleanCart = normalizeCartMap(myDraftCart);
+      myDraftCart = { ...cleanCart };
+
       await setDoc(doc(db, 'orders', orderDocId), {
         groupId: currentGroupId,
         userUid: currentUser.uid,
         userName: nick,
-        cart: myDraftCart,
+        cart: cleanCart,
         goodsPaid: existingFlags.goodsPaid,
         intlShippingPaid: existingFlags.intlShippingPaid,
         isPaid: existingFlags.goodsPaid && existingFlags.intlShippingPaid,
         updatedAt: Date.now()
       }, { merge: true });
 
+      mySavedCartSnapshot = { ...cleanCart };
+      updateDraftDirtyState(false);
+      renderItems();
+      recalculateAll();
       alert('✅ 你的訂單已儲存並同步給團主！');
     };
 
@@ -1567,90 +1743,79 @@
       });
     };
 
-    // 計算個人金額、兩階段分帳、全團彙總與結團條件
-    function recalculateAll() {
-      if (!currentGroupData) return;
-      const itemsMap = {};
-      (currentGroupData.items || []).forEach(it => itemsMap[it.id] = it);
-      const rate = currentGroupData.exchangeRate || 0.215;
-
-      // 第一階段運費：日本境內運費（台幣）
-      const jpShipTwd = Math.round((currentGroupData.jpShippingJpy || 0) * rate);
-      // 第二階段運費：國際運費（台幣）
-      const intlShipTwd = currentGroupData.intlShippingTwd || 0;
-
-      const settlement = computeGroupSettlement(currentGroupData, allOrders);
-      const activeOrders = settlement.activeOrders;
-      const activeCount = settlement.totalParticipants;
-
-      const perPersonFirstShip = activeCount > 0 ? Math.ceil(jpShipTwd / activeCount) : 0;
-      const perPersonIntlShip = activeCount > 0 ? Math.ceil(intlShipTwd / activeCount) : 0;
-
-      // 更新個人底部預覽條
-      let myJpy = 0;
-      Object.entries(myDraftCart).forEach(([key, qty]) => {
-        const [itemId] = key.split('__');
-        if (itemsMap[itemId]) myJpy += itemsMap[itemId].priceJpy * qty;
+    window.setBillPaymentFilter = (mode) => {
+      billPaymentFilter = mode;
+      const buttons = document.querySelectorAll('#billPaymentFilterGroup button[data-bill-filter]');
+      buttons.forEach(btn => {
+        const active = btn.getAttribute('data-bill-filter') === mode;
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-md font-bold bg-pink-600 text-white transition'
+          : 'px-2.5 py-1 rounded-md font-bold text-gray-600 hover:bg-pink-50 transition';
       });
-      const myGoodsTwd = Math.round(myJpy * rate);
-      const myIsSaved = activeOrders.some(o => o.userUid === currentUser.uid);
-      const estDivisor = myIsSaved ? activeCount : (activeCount + 1);
+      renderBillsSection();
+    };
 
-      const myEstFirstShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(jpShipTwd / estDivisor) : 0;
-      const myEstIntlShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(intlShipTwd / estDivisor) : 0;
+    window.clearBillMemberSearch = () => {
+      const input = document.getElementById('billMemberSearchInput');
+      if (input) input.value = '';
+      renderBillsSection();
+    };
 
-      const myFirstStageTotal = myGoodsTwd + myEstFirstShip;
-      const myGrandTotal = myFirstStageTotal + myEstIntlShip;
+    window.renderBillsSection = function() {
+      const listEl = document.getElementById('memberBillsList');
+      const filterBar = document.getElementById('billsFilterBar');
+      if (!listEl || !latestBillsContext) return;
 
-      document.getElementById('myJpyTotal').textContent = `¥${myJpy.toLocaleString()}`;
-      document.getElementById('myFirstStagePreview').textContent = `NT$${myFirstStageTotal.toLocaleString()}`;
-      document.getElementById('myIntlShippingPreview').textContent = `NT$${myEstIntlShip.toLocaleString()}`;
-      document.getElementById('myFinalTotal').textContent = myGrandTotal.toLocaleString();
+      const {
+        activeOrders,
+        visibleOrders,
+        restrictOwnOnly,
+        itemsMap,
+        rate,
+        perPersonFirstShip,
+        perPersonIntlShip,
+        isHost,
+        ended
+      } = latestBillsContext;
 
-      // 更新團主後台結團按鈕與摘要
-      const closeBtn = document.getElementById('closeGroupBtn');
-      const hintEl = document.getElementById('settlementStatusHint');
-      const summaryBar = document.getElementById('hostSettlementSummaryBar');
-
-      if (closeBtn && hintEl && summaryBar) {
-        if (settlement.isEnded) {
-          closeBtn.disabled = true;
-          closeBtn.textContent = '已結束此團';
-          hintEl.textContent = '此團購已正式結束。如需修改內容，可先點選上方橫幅「重新開啟此團」。';
-        } else if (settlement.canClose) {
-          closeBtn.disabled = false;
-          closeBtn.textContent = '結束這個團';
-          hintEl.textContent = '全團每位團員皆已完成「商品+日內運」與「國際運費」付款，可以正式結束此團！';
-        } else {
-          closeBtn.disabled = true;
-          closeBtn.textContent = '結束這個團';
-          hintEl.textContent = settlement.totalParticipants === 0
-            ? '目前尚無團員訂購紀錄。'
-            : `尚有團員未完成兩階段付款（已全數付清 ${settlement.fullyPaidCount}/${settlement.totalParticipants} 人），全團皆已付款後按鈕將啟用。`;
-        }
-
-        summaryBar.innerHTML = `
-          <span>跟團人數：<strong>${settlement.totalParticipants} 人</strong></span>
-          <span>① 商品+日內運已付：<strong>${settlement.goodsPaidCount} / ${settlement.totalParticipants} 人</strong></span>
-          <span>② 國際運費已付：<strong>${settlement.intlPaidCount} / ${settlement.totalParticipants} 人</strong></span>
-          <span>已全數付清：<strong>${settlement.fullyPaidCount} / ${settlement.totalParticipants} 人</strong></span>
-        `;
+      const searchInput = document.getElementById('billMemberSearchInput');
+      const clearBtn = document.getElementById('clearBillSearchBtn');
+      const keyword = (searchInput ? searchInput.value.trim().toLowerCase() : '');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !keyword);
       }
 
-      // 統計全團彙總表 & 個人兩階段帳單
-      const aggregate = {};
-      const isHost = currentGroupData.hostUid === currentUser.uid;
-      const restrictOwnOnly = shouldRestrictToOwnOrder(currentGroupData, currentUser.uid);
-      const ended = settlement.isEnded;
+      if (filterBar) {
+        filterBar.classList.toggle('hidden', restrictOwnOnly || activeOrders.length === 0);
+      }
 
-      document.getElementById('participantCountBadge').textContent =
-        `日內運 NT$${jpShipTwd} (每人 $${perPersonFirstShip}) ｜ 國際運 NT$${intlShipTwd} (每人 $${perPersonIntlShip})`;
+      if (activeOrders.length === 0) {
+        listEl.innerHTML = '<div class="text-sm text-gray-400">尚無訂購紀錄，請先至「🛍️ 我要點單」選擇商品並儲存訂單</div>';
+        return;
+      }
 
-      const visibleOrders = restrictOwnOnly
-        ? activeOrders.filter(ord => ord.userUid === currentUser.uid)
-        : activeOrders;
+      const filteredOrders = visibleOrders.filter(ord => {
+        if (!restrictOwnOnly && keyword) {
+          const nameMatch = String(ord.userName || '').toLowerCase().includes(keyword);
+          if (!nameMatch) return false;
+        }
+        const flags = getOrderPaymentFlags(ord);
+        if (billPaymentFilter === 'unpaid_any') return !flags.allPaid;
+        if (billPaymentFilter === 'unpaid_goods') return !flags.goodsPaid;
+        if (billPaymentFilter === 'unpaid_intl') return !flags.intlShippingPaid;
+        if (billPaymentFilter === 'all_paid') return flags.allPaid;
+        return true;
+      });
 
-      const billsHtml = visibleOrders.map(ord => {
+      if (filteredOrders.length === 0) {
+        const msg = keyword
+          ? `找不到符合暱稱「${escapeHtml(keyword)}」或目前付款篩選條件的團員`
+          : '目前篩選條件下沒有符合的團員帳單';
+        listEl.innerHTML = `<div class="text-sm text-gray-400 py-4 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">${msg}</div>`;
+        return;
+      }
+
+      const billsHtml = filteredOrders.map(ord => {
         let userJpy = 0;
         const isMe = ord.userUid === currentUser.uid;
         const canEditMyItems = isMe && !ended;
@@ -1760,6 +1925,98 @@
         `;
       }).join('');
 
+      listEl.innerHTML = billsHtml;
+    };
+
+
+    // 計算個人金額、兩階段分帳、全團彙總與結團條件
+    function recalculateAll() {
+      if (!currentGroupData) return;
+      const itemsMap = {};
+      (currentGroupData.items || []).forEach(it => itemsMap[it.id] = it);
+      const rate = currentGroupData.exchangeRate || 0.215;
+
+      // 第一階段運費：日本境內運費（台幣）
+      const jpShipTwd = Math.round((currentGroupData.jpShippingJpy || 0) * rate);
+      // 第二階段運費：國際運費（台幣）
+      const intlShipTwd = currentGroupData.intlShippingTwd || 0;
+
+      const settlement = computeGroupSettlement(currentGroupData, allOrders);
+      const activeOrders = settlement.activeOrders;
+      const activeCount = settlement.totalParticipants;
+
+      const perPersonFirstShip = activeCount > 0 ? Math.ceil(jpShipTwd / activeCount) : 0;
+      const perPersonIntlShip = activeCount > 0 ? Math.ceil(intlShipTwd / activeCount) : 0;
+
+      // 更新個人底部預覽條
+      let myJpy = 0;
+      Object.entries(myDraftCart).forEach(([key, qty]) => {
+        const [itemId] = key.split('__');
+        if (itemsMap[itemId]) myJpy += itemsMap[itemId].priceJpy * qty;
+      });
+      const myGoodsTwd = Math.round(myJpy * rate);
+      const myIsSaved = activeOrders.some(o => o.userUid === currentUser.uid);
+      const estDivisor = myIsSaved ? activeCount : (activeCount + 1);
+
+      const myEstFirstShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(jpShipTwd / estDivisor) : 0;
+      const myEstIntlShip = myJpy > 0 && estDivisor > 0 ? Math.ceil(intlShipTwd / estDivisor) : 0;
+
+      const myFirstStageTotal = myGoodsTwd + myEstFirstShip;
+      const myGrandTotal = myFirstStageTotal + myEstIntlShip;
+
+      document.getElementById('myJpyTotal').textContent = `¥${myJpy.toLocaleString()}`;
+      document.getElementById('myFirstStagePreview').textContent = `NT$${myFirstStageTotal.toLocaleString()}`;
+      document.getElementById('myIntlShippingPreview').textContent = `NT$${myEstIntlShip.toLocaleString()}`;
+      document.getElementById('myFinalTotal').textContent = myGrandTotal.toLocaleString();
+      const collapsedTotalEl = document.getElementById('dockCollapsedTotal');
+      if (collapsedTotalEl) {
+        collapsedTotalEl.textContent = myGrandTotal.toLocaleString();
+      }
+
+      // 更新團主後台結團按鈕與摘要
+      const closeBtn = document.getElementById('closeGroupBtn');
+      const hintEl = document.getElementById('settlementStatusHint');
+      const summaryBar = document.getElementById('hostSettlementSummaryBar');
+
+      if (closeBtn && hintEl && summaryBar) {
+        if (settlement.isEnded) {
+          closeBtn.disabled = true;
+          closeBtn.textContent = '已結束此團';
+          hintEl.textContent = '此團購已正式結束。如需修改內容，可先點選上方橫幅「重新開啟此團」。';
+        } else if (settlement.canClose) {
+          closeBtn.disabled = false;
+          closeBtn.textContent = '結束這個團';
+          hintEl.textContent = '全團每位團員皆已完成「商品+日內運」與「國際運費」付款，可以正式結束此團！';
+        } else {
+          closeBtn.disabled = true;
+          closeBtn.textContent = '結束這個團';
+          hintEl.textContent = settlement.totalParticipants === 0
+            ? '目前尚無團員訂購紀錄。'
+            : `尚有團員未完成兩階段付款（已全數付清 ${settlement.fullyPaidCount}/${settlement.totalParticipants} 人），全團皆已付款後按鈕將啟用。`;
+        }
+
+        summaryBar.innerHTML = `
+          <span>跟團人數：<strong>${settlement.totalParticipants} 人</strong></span>
+          <span>① 商品+日內運已付：<strong>${settlement.goodsPaidCount} / ${settlement.totalParticipants} 人</strong></span>
+          <span>② 國際運費已付：<strong>${settlement.intlPaidCount} / ${settlement.totalParticipants} 人</strong></span>
+          <span>已全數付清：<strong>${settlement.fullyPaidCount} / ${settlement.totalParticipants} 人</strong></span>
+        `;
+      }
+
+      // 統計全團彙總表 & 個人兩階段帳單
+      const aggregate = {};
+      const isHost = currentGroupData.hostUid === currentUser.uid;
+      const restrictOwnOnly = shouldRestrictToOwnOrder(currentGroupData, currentUser.uid);
+      const ended = settlement.isEnded;
+
+      document.getElementById('participantCountBadge').textContent =
+        `日內運 NT$${jpShipTwd} (每人 $${perPersonFirstShip}) ｜ 國際運 NT$${intlShipTwd} (每人 $${perPersonIntlShip})`;
+
+      const visibleOrders = restrictOwnOnly
+        ? activeOrders.filter(ord => ord.userUid === currentUser.uid)
+        : activeOrders;
+
+      activeOrders.forEach(ord => {
       activeOrders.forEach(ord => {
         Object.entries(ord.cart || {}).forEach(([key, qty]) => {
           if (qty <= 0) return;
@@ -1771,7 +2028,18 @@
         });
       });
 
-      document.getElementById('memberBillsList').innerHTML = billsHtml || '<div class="text-sm text-gray-400">尚無訂購紀錄，請先至「🛍️ 我要點單」選擇商品並儲存訂單</div>';
+      latestBillsContext = {
+        activeOrders,
+        visibleOrders,
+        restrictOwnOnly,
+        itemsMap,
+        rate,
+        perPersonFirstShip,
+        perPersonIntlShip,
+        isHost,
+        ended
+      };
+      renderBillsSection();
 
       const aggEntries = Object.entries(aggregate);
       document.getElementById('aggregateList').innerHTML = aggEntries.length > 0
@@ -1908,6 +2176,10 @@
     };
 
     window.switchTab = (tab) => {
+      if (hasUnsavedDraftChanges && !isGroupEnded(currentGroupData)) {
+        const leave = confirm('你有尚未儲存的數量變更，確定要切換分頁嗎？（未儲存的數量調整在尚未按「儲存我的訂單」前不會同步給團主）');
+        if (!leave) return;
+      }
       ['order', 'summary', 'host'].forEach(t => {
         document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.add('hidden');
         const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
@@ -1918,6 +2190,8 @@
       const activeBtn = document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}Btn`);
       activeBtn.classList.add('bg-pink-500', 'text-white');
       activeBtn.classList.remove('text-gray-600');
+      currentActiveTab = tab;
+      syncFloatingDockVisibility();
     };
   </script>
 </body>
