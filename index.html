@@ -48,7 +48,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-600 mb-1">團主管理密碼（換電腦用）</label>
-              <input id="newHostPin" type="text" placeholder="例如：0930（建議設定）" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
+              <input id="newHostPin" type="text" placeholder="例如：1234（建議設定）" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
             </div>
           </div>
           <p class="text-[11px] text-gray-500">🔑 設定管理密碼後，若換新電腦或清除瀏覽器紀錄，只要輸入團購網址與此密碼即可找回團主管理權限。</p>
@@ -948,18 +948,6 @@
         hostPinStatusText.innerHTML = currentPin
           ? `✅ 目前已設定管理密碼（團購 ID：<code class="bg-gray-100 px-1.5 py-0.5 rounded text-gray-800">${escapeHtml(currentGroupId)}</code>），換新電腦後開啟本團網址並點右上角「🔑 認領團主權限」輸入密碼即可接管。`
           : `⚠️ 此團目前尚未設定管理密碼，建議立即設定一組密碼並記下團購 ID（<code class="bg-gray-100 px-1.5 py-0.5 rounded text-gray-800">${escapeHtml(currentGroupId)}</code>），避免換電腦後無法進入後台。`;
-      }
-
-      // 頂部隱私狀態標籤
-      const privacyBadge = document.getElementById('privacyStatusBadge');
-      if (privacyBadge) {
-        if (allowView) {
-          privacyBadge.textContent = '👀 公開彼此訂單';
-          privacyBadge.className = 'inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-100';
-        } else {
-          privacyBadge.textContent = '🙈 隱藏彼此訂單';
-          privacyBadge.className = 'inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200';
-        }
       }
 
       // 團主後台隱私開關同步
