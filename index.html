@@ -37,7 +37,7 @@
             <label class="block text-sm font-medium text-gray-600 mb-1">團購名稱</label>
             <input id="newGroupTitle" type="text" placeholder="例如：2026 櫻坂46 巡演周邊團" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-sm font-medium text-gray-600 mb-1">你的暱稱（團主）</label>
               <input id="hostNickname" type="text" placeholder="輸入顯示名稱" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
@@ -46,7 +46,12 @@
               <label class="block text-sm font-medium text-gray-600 mb-1">預設日幣匯率</label>
               <input id="newExchangeRate" type="number" step="0.001" value="0.215" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
             </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-1">團主管理密碼（換電腦用）</label>
+              <input id="newHostPin" type="text" placeholder="例如：0930（建議設定）" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
+            </div>
           </div>
+          <p class="text-[11px] text-gray-500">🔑 設定管理密碼後，若換新電腦或清除瀏覽器紀錄，只要輸入團購網址與此密碼即可找回團主管理權限。</p>
           <label class="flex items-center gap-2.5 bg-pink-50/70 border border-pink-100 rounded-xl px-3.5 py-2.5 cursor-pointer text-xs sm:text-sm text-gray-700">
             <input id="newAllowMemberViewOrders" type="checkbox" checked class="w-4 h-4 accent-pink-600 rounded shrink-0" />
             <span>允許團員在分帳看板查看彼此的訂單明細與全團下單彙總（取消勾選則團員僅能看到自己的訂單）</span>
@@ -75,9 +80,9 @@
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-6">
-        <h2 class="text-lg font-bold text-gray-700 mb-3">🔗 加入現有團購</h2>
+        <h2 class="text-lg font-bold text-gray-700 mb-3">🔗 加入現有團購 / 換電腦找回團購</h2>
         <div class="flex gap-2">
-          <input id="joinGroupIdInput" type="text" placeholder="貼上團購 ID 或完整網址" class="flex-1 border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
+          <input id="joinGroupIdInput" type="text" placeholder="貼上團購 ID（grp_xxx）或完整網址" class="flex-1 border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-pink-400" />
           <button onclick="joinGroupFromInput()" class="bg-gray-800 text-white px-5 py-2.5 rounded-xl font-medium hover:bg-gray-700">
             進入
           </button>
@@ -114,7 +119,10 @@
               ｜ 國際運費：<span id="displayIntlShipping" class="font-semibold text-pink-600">0</span> 元（皆依訂購人數均分）
             </p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="claimHostBtn" onclick="claimHostAccess()" class="hidden bg-amber-50 text-amber-800 border border-amber-300 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold hover:bg-amber-100 transition">
+              🔑 認領團主權限
+            </button>
             <button onclick="goHome()" class="bg-gray-100 text-gray-700 border border-gray-200 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium hover:bg-gray-200 transition">
               🏠 團購總覽
             </button>
@@ -197,8 +205,25 @@
         </div>
       </div>
 
-      <!-- 分頁 3：團主管理後台（隱私設定 + 結團控制 + 自動抓網址 + 分類管理 + 商品清單管理 + 運費設定） -->
+      <!-- 分頁 3：團主管理後台（團主管理密碼 + 隱私設定 + 結團控制 + 自動抓網址 + 分類管理 + 商品清單管理 + 運費設定） -->
       <div id="tabHost" class="hidden space-y-5">
+
+        <!-- 團主管理密碼設定（跨電腦認領團主用） -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="font-bold text-gray-800">🔑 團主管理密碼（跨裝置登入用）</h3>
+              <p class="text-xs text-gray-500 mt-0.5">換新電腦或手機時，只要貼上本團網址並點選「認領團主權限」輸入此密碼，即可移轉並恢復團主後台。</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="editHostPin" type="text" placeholder="尚未設定密碼" class="border border-gray-300 rounded-xl px-3 py-1.5 text-sm w-40 focus:outline-none focus:border-pink-400" />
+              <button onclick="saveHostPin()" class="bg-gray-800 text-white px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold hover:bg-gray-700">
+                儲存密碼
+              </button>
+            </div>
+          </div>
+          <div id="hostPinStatusText" class="text-xs text-gray-500"></div>
+        </div>
 
         <!-- 團員訂單隱私權限設定 -->
         <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
@@ -647,6 +672,11 @@
           ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-100">👀 公開彼此訂單</span>`
           : `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200">🙈 隱藏彼此訂單</span>`;
 
+        const hasPin = Boolean(grp.hostPin && String(grp.hostPin).trim());
+        const pinTag = hasPin
+          ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">🔑 已設管理密碼</span>`
+          : `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-100">⚠️ 未設管理密碼</span>`;
+
         const statusBadge = st.isEnded
           ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">🔒 已結團</span>`
           : (st.canClose
@@ -661,9 +691,11 @@
                   <span class="font-bold text-base text-gray-900">${escapeHtml(grp.title)}</span>
                   ${statusBadge}
                   ${privacyTag}
+                  ${pinTag}
                 </div>
                 <div class="text-xs text-gray-500 mt-1">
-                  跟團人數：<strong class="text-gray-800">${st.totalParticipants} 人</strong>
+                  團購 ID：<code class="bg-white border border-gray-200 px-1.5 py-0.5 rounded text-gray-700">${escapeHtml(grp.id)}</code>
+                  ｜ 跟團人數：<strong class="text-gray-800">${st.totalParticipants} 人</strong>
                   ｜ 商品+日內運已付：<strong class="${st.goodsPaidCount === st.totalParticipants && st.totalParticipants > 0 ? 'text-green-600' : 'text-pink-600'}">${st.goodsPaidCount}/${st.totalParticipants} 人</strong> (NT$${collectedGoodsAndJpShipTwd.toLocaleString()} / $${totalGoodsAndJpShipTwd.toLocaleString()})
                   ｜ 國際運已付：<strong class="${st.intlPaidCount === st.totalParticipants && st.totalParticipants > 0 ? 'text-green-600' : 'text-amber-600'}">${st.intlPaidCount}/${st.totalParticipants} 人</strong> (NT$${collectedIntlShipTwd.toLocaleString()} / $${totalIntlShipTwd.toLocaleString()})
                 </div>
@@ -697,6 +729,45 @@
       const newUrl = `${window.location.origin}${window.location.pathname}?group=${groupId}`;
       window.history.pushState({}, '', newUrl);
       enterGroup(groupId);
+    };
+
+    // ==================== 團主管理密碼：儲存 & 跨電腦認領團主權限 ====================
+    window.saveHostPin = async () => {
+      if (!currentGroupId || !currentGroupData || currentGroupData.hostUid !== currentUser.uid) {
+        return alert('只有團主可以設定或修改管理密碼喔！');
+      }
+      const pinVal = document.getElementById('editHostPin').value.trim();
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        hostPin: pinVal
+      });
+      alert(pinVal ? '🔑 團主管理密碼已更新！換新電腦後輸入此密碼即可找回團主後台。' : '已清除團主管理密碼。');
+    };
+
+    window.claimHostAccess = async () => {
+      if (!currentGroupId || !currentGroupData || !currentUser) return;
+
+      const savedPin = String(currentGroupData.hostPin || '').trim();
+      if (!savedPin) {
+        return alert('此團購當初建立時尚未設定「團主管理密碼」，無法透過密碼認領權限。請回到原本開團的電腦裝置進入後台設定密碼。');
+      }
+
+      const inputPin = prompt('請輸入開團時設定的「團主管理密碼」以認領團主管理權限：');
+      if (inputPin === null) return;
+
+      if (inputPin.trim() !== savedPin) {
+        return alert('❌ 團主管理密碼錯誤，請重新確認！');
+      }
+
+      await updateDoc(doc(db, 'groups', currentGroupId), {
+        hostUid: currentUser.uid
+      });
+
+      // 若網址原本帶有 ?mode=order，一併移除並切至團主管理頁籤
+      const cleanUrl = `${window.location.origin}${window.location.pathname}?group=${currentGroupId}`;
+      window.history.replaceState({}, '', cleanUrl);
+
+      alert('✅ 驗證成功！已將此裝置設為團主並開啟「⚙️ 團主管理」後台。');
+      switchTab('host');
     };
 
     // 切換團員間是否可看到彼此訂單
@@ -750,6 +821,7 @@
       const title = document.getElementById('newGroupTitle').value.trim();
       const nick = document.getElementById('hostNickname').value.trim() || '團主';
       const rate = parseFloat(document.getElementById('newExchangeRate').value) || 0.215;
+      const hostPin = document.getElementById('newHostPin').value.trim();
       const allowMemberViewOrders = document.getElementById('newAllowMemberViewOrders').checked;
 
       if (!title) return alert('請輸入團購名稱！');
@@ -759,6 +831,7 @@
       await setDoc(doc(db, 'groups', groupId), {
         title,
         hostUid: currentUser.uid,
+        hostPin,
         exchangeRate: rate,
         jpShippingJpy: 0,
         intlShippingTwd: 0,
@@ -859,6 +932,23 @@
       const intlShipTwd = currentGroupData.intlShippingTwd || 0;
       document.getElementById('displayFirstStageShipping').textContent = jpShipTwd;
       document.getElementById('displayIntlShipping').textContent = intlShipTwd;
+
+      // 非團主時顯示「認領團主權限」按鈕（供換電腦找回團主使用）
+      const claimHostBtn = document.getElementById('claimHostBtn');
+      if (claimHostBtn) {
+        claimHostBtn.classList.toggle('hidden', isHost);
+      }
+
+      // 團主後台管理密碼同步顯示
+      const editHostPinInput = document.getElementById('editHostPin');
+      const hostPinStatusText = document.getElementById('hostPinStatusText');
+      if (editHostPinInput && hostPinStatusText && isHost) {
+        const currentPin = String(currentGroupData.hostPin || '').trim();
+        editHostPinInput.value = currentPin;
+        hostPinStatusText.innerHTML = currentPin
+          ? `✅ 目前已設定管理密碼（團購 ID：<code class="bg-gray-100 px-1.5 py-0.5 rounded text-gray-800">${escapeHtml(currentGroupId)}</code>），換新電腦後開啟本團網址並點右上角「🔑 認領團主權限」輸入密碼即可接管。`
+          : `⚠️ 此團目前尚未設定管理密碼，建議立即設定一組密碼並記下團購 ID（<code class="bg-gray-100 px-1.5 py-0.5 rounded text-gray-800">${escapeHtml(currentGroupId)}</code>），避免換電腦後無法進入後台。`;
+      }
 
       // 頂部隱私狀態標籤
       const privacyBadge = document.getElementById('privacyStatusBadge');
