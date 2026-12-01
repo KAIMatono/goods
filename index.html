@@ -2017,7 +2017,6 @@
         : activeOrders;
 
       activeOrders.forEach(ord => {
-      activeOrders.forEach(ord => {
         Object.entries(ord.cart || {}).forEach(([key, qty]) => {
           if (qty <= 0) return;
           const [itemId, opt] = key.split('__');
