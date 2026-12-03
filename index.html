@@ -172,8 +172,20 @@
       <!-- 分頁 2：統計與分帳看板（兩階段付款按鈕：商品+日本國內運 / 國際運費） -->
       <div id="tabSummary" class="hidden space-y-5">
         <!-- 下單彙總表（給團主買貨用） -->
-        <div id="aggregateSection" class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
-          <h3 class="font-bold text-gray-800 mb-3">📦 官網下單彙總表（全部品項加總）</h3>
+        <div id="aggregateSection" class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="font-bold text-gray-800">📦 官網下單彙總表（全部品項加總）</h3>
+              <p class="text-[11px] text-gray-500 mt-0.5">複製 JSON 後，於已登入的櫻坂官方商店分頁點選 Chrome 書籤小工具即可自動批次加入購物車。</p>
+            </div>
+            <button
+              id="copyBatchJsonBtn"
+              onclick="copyBatchCartJson()"
+              class="bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0"
+            >
+              📋 複製批次加購物車 JSON
+            </button>
+          </div>
           <div id="aggregateList" class="divide-y divide-gray-100 text-sm"></div>
         </div>
 
@@ -276,7 +288,8 @@
             <input id="manualPrice" type="number" placeholder="日幣價格（例如：3500）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
             <input id="manualImage" type="url" placeholder="圖片網址（選填）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
             <input id="manualOptions" type="text" placeholder="尺寸/款式，用逗號分隔（例如：S, M, L, XL, XXL）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
-            <input id="manualCategory" type="text" placeholder="所屬分類頁籤（留空則自動偵測歸類）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm sm:col-span-2" />
+            <input id="manualCategory" type="text" placeholder="所屬分類頁籤（留空則自動偵測歸類）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
+            <input id="manualItemUrl" type="url" placeholder="官方商品網址（選填，供批次加購物車用）" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm" />
           </div>
           <button onclick="addManualItem()" class="bg-gray-800 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-gray-700">
             加入商品清單
@@ -2016,16 +2029,31 @@
         ? activeOrders.filter(ord => ord.userUid === currentUser.uid)
         : activeOrders;
 
+      const batchItemsMap = {};
       activeOrders.forEach(ord => {
         Object.entries(ord.cart || {}).forEach(([key, qty]) => {
           if (qty <= 0) return;
           const [itemId, opt] = key.split('__');
           const item = itemsMap[itemId];
           if (!item) return;
-          const label = opt === '單一款式' ? item.name : `${item.name} [${opt}]`;
+          const cleanOpt = opt || '單一款式';
+          const label = cleanOpt === '單一款式' ? item.name : `${item.name} [${cleanOpt}]`;
           aggregate[label] = (aggregate[label] || 0) + qty;
+
+          const batchKey = `${item.id}__${cleanOpt}`;
+          if (!batchItemsMap[batchKey]) {
+            batchItemsMap[batchKey] = {
+              name: item.name,
+              option: cleanOpt,
+              qty: 0,
+              itemUrl: item.itemUrl || item.url || currentGroupData.sourceUrl || ''
+            };
+          }
+          batchItemsMap[batchKey].qty += qty;
         });
       });
+
+      window.__latestBatchCartList = Object.values(batchItemsMap);
 
       latestBillsContext = {
         activeOrders,
@@ -2076,11 +2104,15 @@
           priceJpy: it.priceJpy,
           imageUrl: it.imageUrl,
           options: it.options || [],
+          itemUrl: it.itemUrl || it.url || url,
           category: detectCategoryFromName(it.name)
         }));
 
         const updatedItems = [...(currentGroupData.items || []), ...newItems];
-        await updateDoc(doc(db, 'groups', currentGroupId), { items: updatedItems });
+        await updateDoc(doc(db, 'groups', currentGroupId), {
+          items: updatedItems,
+          sourceUrl: url
+        });
 
         status.textContent = `✅ 成功匯入 ${newItems.length} 項商品並自動歸類！`;
         document.getElementById('scrapeUrlInput').value = '';
@@ -2099,6 +2131,7 @@
       const imageUrl = document.getElementById('manualImage').value.trim();
       const optionsRaw = document.getElementById('manualOptions').value.trim();
       const categoryRaw = document.getElementById('manualCategory').value.trim();
+      const itemUrl = document.getElementById('manualItemUrl')?.value.trim() || '';
 
       if (!name || !priceJpy) return alert('請至少填寫「商品名稱」與「日幣價格」！');
 
@@ -2110,6 +2143,7 @@
         priceJpy,
         imageUrl,
         options,
+        itemUrl,
         category
       };
 
@@ -2127,6 +2161,7 @@
       document.getElementById('manualImage').value = '';
       document.getElementById('manualOptions').value = '';
       document.getElementById('manualCategory').value = '';
+      if (document.getElementById('manualItemUrl')) document.getElementById('manualItemUrl').value = '';
       alert(`✅ 商品已新增至「${category}」！`);
     };
 
@@ -2152,7 +2187,22 @@
       alert('✅ 匯率與兩階段運費已更新，所有團員應付金額已自動重新分攤！');
     };
 
-    window.saveNickname = () => {
+
+    window.copyBatchCartJson = async () => {
+      const list = Array.isArray(window.__latestBatchCartList) ? window.__latestBatchCartList : [];
+      if (list.length === 0) {
+        return alert('目前尚無已下單的商品可匯出！');
+      }
+      const jsonStr = JSON.stringify(list, null, 2);
+      try {
+        await navigator.clipboard.writeText(jsonStr);
+        alert(`📋 已複製 ${list.length} 筆批次加購物車 JSON！請切到已登入的櫻坂官方商店分頁點選書籤小工具貼上執行。`);
+      } catch (e) {
+        prompt('請手動複製以下批次加購物車 JSON：', jsonStr);
+      }
+    };
+
+        window.saveNickname = () => {
       const nick = document.getElementById('memberNickname').value.trim();
       if (nick) {
         localStorage.setItem('sakura_nick', nick);
